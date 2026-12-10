@@ -16,7 +16,8 @@
 #
 # In every mode it restarts a Deployment when something its pods read only at startup has changed (their certificates
 # and trust bundle, the scan services' connect-config), and logs how long each certificate has left. With
-# NGINX_UPDATES it also restarts a Deployment whose TLS sidecar runs an older nginx than the sidecar's tag names now.
+# NGINX_UPDATES the CronJob also restarts a Deployment whose TLS sidecar runs an older nginx than the sidecar's tag
+# names now.
 #
 # Needs bash, openssl (1.1.1 or 3.x), curl, GNU date and coreutils; the chart runs it in the TLS sidecar's nginx image.
 # Talks to the Kubernetes API with the pod's service account; never prints a private key or the token.
@@ -761,7 +762,9 @@ case $MODE in
   *) die "unknown mode $MODE (builtIn, certManager or external)" ;;
 esac
 # A pre hook runs before the upgrade applies the new Deployments, which restart what they change themselves; the post
-# hook and the CronJob restart the rest.
-[ "$RUN" = pre ] || { pickup; nginx_pickup; }
+# hook and the CronJob restart the rest. A newer nginx waits for the CronJob, on the schedule: an upgrade that changes
+# nothing restarts nothing.
+[ "$RUN" = pre ] || pickup
+if [ "$RUN" = cron ]; then nginx_pickup; fi
 report
 log "done: ${#CHANGED[@]} Secret(s) written, $WARNINGS warning(s)"
