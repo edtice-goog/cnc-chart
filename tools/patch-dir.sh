@@ -15,7 +15,8 @@
 #      published before the rule, in a git note (refs/notes/commits, which format-patch --notes carries);
 #   4. the patches, applied in order to the published tgz, give exactly the branch's tree;
 #   5. the chart's version is <version> (puppet reads it);
-#   6. helm template renders with tools/check-values.yaml (the keys EzUpgrade sets), and the images it lists are
+#   6. helm template renders with tools/check-values.yaml, then tools/check-values.d/*.yaml and global.imageVersion
+#      (as puppet renders its hosts), and the images it lists are
 #      printed, found as EzUpgrade's get_images finds them: every `image: <ref>` or `value: <ref>` line (a leading
 #      "- " allowed, quotes stripped) whose ref looks like registry/path:tag. An image the cluster runs that isn't on
 #      such a line won't be copied. Images not at check-values' imageRegistry are flagged: get_images refuses them.
@@ -106,7 +107,9 @@ v=$(sed -n 's/^version:[[:space:]]*//p' "$work/applied/cnc/Chart.yaml" | tr -d "
 
 # 6. helm template.
 if command -v helm >/dev/null; then
-  helm template cnc "$work/applied/cnc" -f "$repo/tools/check-values.yaml" > "$work/rendered.yaml" 2>"$work/helm.err" \
+  vf=(-f "$repo/tools/check-values.yaml"); for f in "$repo"/tools/check-values.d/*.yaml; do vf+=(-f "$f"); done
+  vf+=(--set "global.imageVersion=$version")      # puppet sets the version it installs
+  helm template cnc "$work/applied/cnc" "${vf[@]}" > "$work/rendered.yaml" 2>"$work/helm.err" \
     || { cat "$work/helm.err" >&2; rm -rf "$dir"; die "helm template fails"; }
   # as get_images finds them: `image: <ref>` or `value: <ref>` lines whose ref is registry/path:tag or @sha256
   images=$(sed -nE 's/^[[:space:]]*(-[[:space:]]*)?(image|value):[[:space:]]*//p' "$work/rendered.yaml" | tr -d "\"'\r" \
