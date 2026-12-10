@@ -1,49 +1,81 @@
-# Cloud Native Coverity Helm chart, with renewing internal certificates
+# Cloud Native Coverity Helm chart, patched until the vendor's own works as is
 
-Black Duck's Cloud Native Coverity chart (`cnc`) as published, with four changes on top (five on 2026.9.1), until the
-product ships them itself:
+Black Duck's Cloud Native Coverity chart (`cnc`) as published, with patches on top for defects the product hasn't fixed
+yet. Each patch works around one vendor defect filed with the product team, and goes in the first release that fixes it.
+The goal is to use the vendor's chart unchanged.
 
-1. **The internal certificates renew.** Charts up to 2026.9.1 made the eight mTLS certificates between Connect and the
-   scan services once, valid 365 days, and never renewed them: a year after the install scans failed (COVERITY-588).
-   Now the chart renews them before they end (built in, or with cert-manager, or the customer's own), keeps a
-   long-lived CA, rotates it with an overlap, restarts what uses a renewed certificate, and reports how long each has
-   left. Installations made by an older chart are taken over at the first upgrade, already-ended certificates included.
-   See `cnc/CERTIFICATES.md`.
-2. **Large downloads work for slow clients.** The TLS sidecar in front of Connect streams responses
-   (`cim.cimweb.tlsSidecar.nginxConfig.proxy_buffering: "off"`); before, downloads over about 1.1 GB failed.
-3. **Gateway API route timeouts and Tomcat's connection timeout are values** (`cim.gateway.timeouts`,
-   `cim.cimweb.tomcat.connectionTimeout`). Envoy Gateway's 15-second default route timeout cut long downloads.
-4. **nginx isn't pinned.** The TLS sidecar (and the certificate keeper, which runs in its image) follows nginx's
-   `stable` tag, pulled with `Always`, and the keeper restarts the sidecar when a newer nginx is out. The vendor's chart
-   pins a patch release (1.30.4) that only a new chart can change. See `cnc/CERTIFICATES.md`, "nginx updates".
-5. **2026.9.1 only: the storage service stays up.** Its image ships `/grpc_health_probe` as a 92-byte HTML page
-   ("504 Gateway Time-out") instead of the program, so the liveness probe always failed and the pod was restarted
-   about every 9 minutes. Its liveness probe is a TCP check on the gRPC port (9999) instead, with the same timings.
-   It goes once an image ships the program again.
+## Three levels per CNC version
 
-Everything else is the vendor's chart, unchanged.
+| Level | Branch | What it adds |
+|---|---|---|
+| basic (a) | `cnc-<version>` | what makes the vendor's chart work in production (below) |
+| secured (b) | `cnc-<version>-secured` | basic, plus security hardening: restricted Pod Security, scoped RBAC, generated secrets, NetworkPolicies, native sidecars, a digest per image, the TLS sidecar optional under a STRICT mesh |
+| fixed (c) | `cnc-<version>-fixed` | secured, plus scans as on-demand Kubernetes Jobs on the cluster's normal nodes (COVERITY-821) |
+
+Every level takes the same values as the vendor's chart, and every key a lower level takes; a higher level only adds
+keys, each documented. The chart's version is the vendor's at every level.
+
+### Basic: the changes
+
+| Change | Vendor defect | Versions |
+|---|---|---|
+| **The internal certificates renew.** Charts up to 2026.9.1 made the eight mTLS certificates between Connect and the scan services once, valid 365 days, and never renewed them. The chart renews them (built in, with cert-manager, or the customer's own), keeps a long-lived CA and rotates it with an overlap, restarts what uses a renewed certificate, and reports how long each has left. It takes over an older chart's certificates, already-ended ones included. See `cnc/CERTIFICATES.md`. | COVERITY-588 | 2026.9.0, 2026.9.1 |
+| **Large downloads work for slow clients.** The TLS sidecar in front of Connect streams responses (`cim.cimweb.tlsSidecar.nginxConfig.proxy_buffering: "off"`); downloads over about 1.1 GB failed. | COVERITY-855 | 2026.9.0, 2026.9.1 |
+| **Gateway API route timeouts and Tomcat's connection timeout are values** (`cim.gateway.timeouts`, `cim.cimweb.tomcat.connectionTimeout`). Envoy Gateway's 15-second default cut long downloads. | COVERITY-856 | 2026.9.0, 2026.9.1 |
+| **nginx isn't pinned.** The TLS sidecar (and the certificate keeper, in the same image) follows nginx's `stable` tag, pulled with `Always`, and the keeper restarts the sidecar when a newer nginx is out. See `cnc/CERTIFICATES.md`, "nginx updates". | COVERITY-857 | 2026.9.0, 2026.9.1 |
+| **The storage service stays up.** The 2026.9.1 image ships `/grpc_health_probe` as a 92-byte HTML page, so the liveness probe always failed and the pod restarted about every 9 minutes. Its liveness probe is a TCP check on the gRPC port (9999) instead, with the same timings. It goes once an image with the program ships under a new tag. | COVERITY-858 | 2026.9.1 |
+
+## Patch directories
+
+What gets installed is the vendor's published tgz plus one level's patches, applied in order. `tools/patch-dir.sh`
+makes that directory and checks it:
+
+```bash
+tools/patch-dir.sh 2026.9.1 basic out/      # out/cnc-2026.9.1/: vendor.sha256 and 0001-...patch
+tools/patch-dir.sh 2026.9.1 secured out/    # out/cnc-2026.9.1-secured/
+```
+
+Each directory is complete against the vendor's tgz (not stacked on the level below). It's made only if:
+- the published tgz has the sha256 that the vendor commit names, and holds exactly that commit's tree;
+- the level's branch is linear from the vendor commit;
+- every patch names its vendor defect (`COVERITY-<n>`), in its message or, for commits published before that rule, in
+  a git note (`refs/notes/commits`, carried by `format-patch --notes`);
+- the patches applied to the tgz give exactly the branch's tree;
+- the chart's version is the vendor's;
+- `helm template` renders (it lists the images).
+
+`--draft` makes one with warnings instead, never for delivery.
 
 ## Branches
 
 - `vendor`: the vendor's chart, one commit per published version, exactly as downloaded
-  (`https://repo.blackduck.com/cloudnative/cnc-<version>.tgz`; the commit message gives its sha256).
-- `cnc-<version>`: our commits on top of that vendor version (`vendor/cnc-<version>`), one per change, for an
-  installation on that version. `git format-patch vendor/cnc-<version>..cnc-<version> -- cnc` gives one patch per
-  change. A new change is a commit on each version's branch that needs it.
-- `master`: the latest version's branch, merged in. `git diff vendor master -- cnc` is the whole change.
-- Every branch only moves forward. A new vendor version: its commit on `vendor`, then `cnc-<new>` made from
-  `cnc-<old>` with `git rebase --onto vendor/cnc-<new> vendor/cnc-<old>`, then on a detached `cnc-<new>`,
-  `git merge -s ours master` pushed as `master`.
-- Tags: `vendor/cnc-<version>` on each vendor commit; `patched/cnc-<version>` where that version's patches were first
-  published.
+  (`https://repo.blackduck.com/cloudnative/cnc-<version>.tgz`; the commit message gives its sha256), tagged
+  `vendor/cnc-<version>`.
+- `cnc-<version>`, `cnc-<version>-secured`, `cnc-<version>-fixed`: one per level, each made from the one below (basic
+  from `vendor/cnc-<version>`), one commit per change. Each is linear: a new commit on a lower level is cherry-picked
+  onto the levels above it, never merged. `git diff cnc-<version> cnc-<version>-secured -- cnc` is exactly what
+  secured adds.
+- `master`: the latest version's basic branch, merged in. `git diff vendor master -- cnc` is basic's whole change.
+- Every branch only moves forward. A new vendor version: its commit on `vendor`; then each level rebased onto it into
+  the new version's branches (`git rebase --onto vendor/cnc-<new> vendor/cnc-<old>` for basic,
+  `git rebase --onto cnc-<new> cnc-<old>` for secured, and the same for fixed), each patch checked and dropped where
+  the vendor fixed its defect; then on a detached `cnc-<new>`, `git merge -s ours master` pushed as `master`.
+- Tags: `basic/cnc-<version>`, `secured/cnc-<version>`, `fixed/cnc-<version>` where a level's patches were first
+  delivered (`patched/cnc-<version>` marks basic's first publication).
 
 ## Installing
 
 ```bash
-helm package cnc                      # cnc-<version>.tgz
-helm upgrade --install cnc ./cnc-<version>.tgz -n coverity -f your-values.yaml --wait --timeout 25m
+tools/patch-dir.sh 2026.9.1 basic out/
+curl -fsSLO https://repo.blackduck.com/cloudnative/cnc-2026.9.1.tgz && sha256sum -c out/cnc-2026.9.1/vendor.sha256
+tar -xzf cnc-2026.9.1.tgz && git apply out/cnc-2026.9.1/*.patch
+helm upgrade --install cnc ./cnc -n coverity -f your-values.yaml --wait --timeout 25m
 ```
 
-The same values as the vendor's chart work unchanged; the new ones (`global.certificates`, and those named above) have
-working defaults. An upgrade from the vendor's chart of the same version takes over the existing certificates: Connect
-restarts once (about two minutes), the scan services roll without a gap.
+Or from a checkout of the level's branch: `helm package cnc`, then install the tgz. The same values as the vendor's
+chart work unchanged; the new ones have working defaults. An upgrade from the vendor's chart of the same version takes
+over the existing certificates: Connect restarts once (about two minutes), the scan services roll without a gap.
+
+## Problems
+
+Report a problem with these charts as an issue on this GitHub repository.
