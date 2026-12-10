@@ -82,7 +82,7 @@ spec:
             - |
               set -x
 
-              if [[ $CREATE_DATABASE == true ]]; then
+              if [ "$CREATE_DATABASE" = true ]; then
                 prefix="sslmode=$POSTGRES_SSLMODE sslrootcert=$POSTGRES_SSLROOTCERT"
 
                 export PGHOST=${POSTGRES_HOST}
