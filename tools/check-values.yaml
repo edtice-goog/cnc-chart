@@ -35,7 +35,7 @@ cim:
     enabled: false
   cimweb:
     webUrl: https://cnc.example.test
-  adminPasswordSecret: cnc-admin-password
+    adminPasswordSecret: cnc-admin-password
 scan-services:
   enabled: true
   cache-service:

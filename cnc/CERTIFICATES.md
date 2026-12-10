@@ -84,11 +84,13 @@ chart doesn't pin an nginx release: `tlsSidecar.version` is `stable`, nginx's st
 image (`docker.io/library/nginx`), pulled with `Always` (`tlsSidecar.imagePullPolicy`). Every start of the sidecar or of the keeper takes the image the tag names at that
 moment, so nginx's fixes arrive without a new chart.
 
-The sidecar starts rarely, though: only when Connect restarts. So at each run (the post hook and the CronJob), the
-keeper compares the image its own pod has just pulled with the one each sidecar runs. When a sidecar runs an older
+The sidecar starts rarely, though: only when Connect restarts. So at each scheduled run (the CronJob, on
+`global.certificates.schedule`), the keeper compares the image its own pod has just pulled with the one each sidecar runs. When a sidecar runs an older
 image, the keeper restarts its Deployment, the same way as for a certificate (`cim` and `commit-server` are
 `Recreate`: about two minutes). It waits while analysis jobs run (`restarts.waitForScans`). There's no deadline, so a
-run that finds a scan leaves the restart to the next run.
+run that finds a scan leaves the restart to the next run. The upgrade's post hook doesn't check nginx: an upgrade that
+changes nothing restarts nothing, and a newer nginx waits for the schedule, which is the installation's maintenance
+window.
 
 | Value (`cim.cimweb.tlsSidecar.`) | Default | What |
 |---|---|---|
