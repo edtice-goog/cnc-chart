@@ -23,6 +23,7 @@ global:
     port: 6379
     authEnabled: false
     secure: false
+    verifyHostName: false
   ingress:
     className: nginx
   certificates:
@@ -34,6 +35,8 @@ global:
 onPrem:
   redis: true
   minio: true
+  # puppet runs PostgreSQL as a separate release
+  postgres: false
 cim:
   route:
     enabled: false
@@ -55,23 +58,36 @@ scan-services:
       port: 9000
       secret: cnc-minio
       secure: false
+      verifyHostName: false
     redis:
       host: cnc-redis-master
       port: 6379
       database: "0"
+      verifyHostName: false
   storage-service:
     storageType: minio
     endpoint:
       internal:
         url: http://cnc-minio:9000
       external:
-        url: http://cnc-minio:9000
+        url: https://cnc.example.test
+        proxyPath: upload
     minio:
-      bucket: coverity-storage
+      bucket: cnc-uploads-bucket
       region: us-east-1
       secret:
         name: cnc-minio
 redis:
+  fullnameOverride: cnc-redis
+  architecture: standalone
+  # the Bitnami subchart's own switch: global.redis.authEnabled doesn't reach it
+  auth:
+    enabled: false
+  metrics:
+    enabled: false
+  master:
+    persistence:
+      enabled: true
   global:
     imageRegistry: ""
     security:
@@ -81,6 +97,9 @@ redis:
     repository: bitnamilegacy/redis
     tag: 8.2.1-debian-12-r0
 minio:
+  fullnameOverride: cnc-minio
+  # the Bitnami chart creates these at install; ai-triage.yaml adds triage-artifacts
+  defaultBuckets: "cnc-uploads-bucket, coverity-cache"
   global:
     imageRegistry: ""
     security:
@@ -107,7 +126,17 @@ minio:
   sidecars:
     - name: minio-lifecycle
       image: localhost:5000/bitnamilegacy/minio-client:2025.7.21-debian-12-r2
+      # puppet's sidecar sets a 30-day expiry on coverity-cache (keys from Secret cnc-minio); it creates no bucket
       command: ["/bin/sh", "-c", "sleep infinity"]
+      env:
+        - name: cache_bucket_name
+          value: coverity-cache
+        - name: cache-retention-limit
+          value: "30"
+        - name: minio-host
+          value: cnc-minio
+        - name: minio-port
+          value: "9000"
   auth:
     rootUser: placeholder
     rootPassword: placeholder
