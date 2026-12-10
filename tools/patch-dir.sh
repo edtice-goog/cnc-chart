@@ -20,6 +20,9 @@
 #      printed, found as EzUpgrade's get_images finds them: every `image: <ref>` or `value: <ref>` line (a leading
 #      "- " allowed, quotes stripped) whose ref looks like registry/path:tag. An image the cluster runs that isn't on
 #      such a line won't be copied. Images not at check-values' imageRegistry are flagged: get_images refuses them.
+#      Every POSTGRES_DATABASE is one of puppet's names (cim, cim-scan, cim-storage, and AI triage's
+#      triage-suggestion-service), and each of the first three is used: if a patch moved the keys puppet sets, its
+#      hosts would come up on the vendor's default names, which on an existing host are new, empty databases.
 # --draft turns 3 and a missing helm into warnings; a draft directory is never delivered.
 # --tgz uses a local copy of the vendor tgz instead of downloading it (it's still checked).
 set -euo pipefail
@@ -121,6 +124,16 @@ if command -v helm >/dev/null; then
     msg="not at imageRegistry $registry, which get_images refuses: $(tr '\n' ' ' <<<"$elsewhere")"
     if [ $draft = 1 ]; then warn "$msg"; else rm -rf "$dir"; die "$msg"; fi
   fi
+  # the database names puppet sets (check-values.yaml's cim, scan-service and storage-service postgres.database)
+  dbs=$(grep -A1 -E '^[[:space:]]*-[[:space:]]*name:[[:space:]]*"?POSTGRES_DATABASE"?[[:space:]]*$' "$work/rendered.yaml"     | sed -nE 's/^[[:space:]]*value:[[:space:]]*//p' | tr -d "\"'" | sort -u)
+  stray=$(grep -vxE 'cim|cim-scan|cim-storage|triage-suggestion-service' <<<"$dbs" || true)
+  [ -z "$stray" ] || { rm -rf "$dir"; die "POSTGRES_DATABASE not one of puppet's names: $(tr '
+' ' ' <<<"$stray")"; }
+  for db in cim cim-scan cim-storage; do
+    grep -qx "$db" <<<"$dbs" || { rm -rf "$dir"; die "no POSTGRES_DATABASE is $db, which puppet sets"; }
+  done
+  echo "databases: $(tr '
+' ' ' <<<"$dbs")"
 elif [ $draft = 1 ]; then warn "no helm: images not listed"
 else rm -rf "$dir"; die "no helm: can't check helm template"; fi
 

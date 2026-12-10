@@ -40,6 +40,10 @@ onPrem:
 cim:
   route:
     enabled: false
+  # puppet names all three databases (the vendor's defaults carry typographic quotes, COVERITY-864); patch-dir.sh
+  # fails unless these names reach every POSTGRES_DATABASE, so a patch can't move the keys without notice
+  postgres:
+    database: cim
   cimweb:
     webUrl: https://cnc.example.test
     adminPasswordSecret: cnc-admin-password
@@ -54,6 +58,9 @@ scan-services:
   # the subchart doesn't see the top-level imageRegistry
   imageRegistry: localhost:5000
   enabled: true
+  scan-service:
+    postgres:
+      database: cim-scan
   cache-service:
     bucketName: coverity-cache
     storageProvider: minio
@@ -69,6 +76,8 @@ scan-services:
       database: "0"
       verifyHostName: false
   storage-service:
+    postgres:
+      database: cim-storage
     storageType: minio
     endpoint:
       internal:
