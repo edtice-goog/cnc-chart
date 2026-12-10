@@ -639,6 +639,12 @@ cim:
     # Secret containing Admin password (must contain a key named `password`)
     adminPasswordSecret: ""
 
+    # When the password-setup Job sets the admin password from adminPasswordSecret. onChange: at install, and at an
+    # upgrade only when the Secret's password differs from the one it last set (kept as a hash in the Secret
+    # <release>-cim-password-applied), so an upgrade that changes nothing leaves a password changed in the UI alone.
+    # always: at every install and upgrade.
+    adminPasswordReset: onChange
+
   # To redirect all commit traffic to the commit server, set cim.cimweb.replicas greater than 1. If you need to disable it, then explicitly set cim.commit-server.replicas to 0.
   commit-server:
 

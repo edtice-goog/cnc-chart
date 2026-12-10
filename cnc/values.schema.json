@@ -776,6 +776,13 @@
                                 "string",
                                 "null"
                             ]
+                        },
+                        "adminPasswordReset": {
+                            "type": "string",
+                            "enum": [
+                                "onChange",
+                                "always"
+                            ]
                         }
                     }
                 },
