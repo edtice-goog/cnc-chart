@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Make and check the patch directory for one CNC version and level.
+#
+#   tools/patch-dir.sh <version> <level> <out-dir> [--draft] [--tgz <file>]
+#
+#   <level>  basic (branch cnc-<version>), secured (cnc-<version>-secured), fixed (cnc-<version>-fixed)
+#   <out-dir> gets the directory cnc-<version>[-<level>]/ holding vendor.sha256 and the patches
+#             (git format-patch vendor/cnc-<version>..<branch> -- cnc), each complete against the published tgz.
+#
+# The directory is delivered only if every check passes:
+#   1. the published tgz has the sha256 that vendor/cnc-<version>'s commit message names, and its contents are exactly
+#      that commit's tree;
+#   2. the branch is linear from vendor/cnc-<version> (no merges: format-patch drops them);
+#   3. every patch names a COVERITY ticket (the vendor defect it works around) in its message or, for a commit
+#      published before the rule, in a git note (refs/notes/commits, which format-patch --notes carries);
+#   4. the patches, applied in order to the published tgz, give exactly the branch's tree;
+#   5. the chart's version is <version> (puppet reads it);
+#   6. helm template renders, and the images it lists are printed (EzUpgrade copies exactly those).
+# --draft turns 3 and a missing helm into warnings; a draft directory is never delivered.
+# --tgz uses a local copy of the vendor tgz instead of downloading it (it's still checked).
+set -euo pipefail
+
+die() { echo "patch-dir: $*" >&2; exit 1; }
+warn() { echo "patch-dir: WARNING: $*" >&2; }
+
+[ $# -ge 3 ] || die "usage: tools/patch-dir.sh <version> <basic|secured|fixed> <out-dir> [--draft] [--tgz <file>]"
+version=$1 level=$2 out=$3; shift 3
+draft=0 tgz=""
+while [ $# -gt 0 ]; do
+  case $1 in
+    --draft) draft=1 ;;
+    --tgz) tgz=$2; shift ;;
+    *) die "unknown option $1" ;;
+  esac
+  shift
+done
+
+case $level in
+  basic) branch=cnc-$version ;;
+  secured|fixed) branch=cnc-$version-$level ;;
+  *) die "level must be basic, secured or fixed" ;;
+esac
+name=$branch
+g() { git -c core.autocrlf=false -c core.eol=lf "$@"; }
+repo=$(g rev-parse --show-toplevel)
+cd "$repo"
+
+vendor=vendor/cnc-$version
+g rev-parse -q --verify "$vendor^{commit}" >/dev/null || die "no tag $vendor"
+g rev-parse -q --verify "$branch^{commit}" >/dev/null || die "no branch $branch"
+g merge-base --is-ancestor "$vendor" "$branch" || die "$branch isn't built on $vendor"
+
+# 1. The published tgz.
+sha=$(g log -1 --format=%B "$vendor" | grep -oE 'sha256 [0-9a-f]{64}' | head -1 | cut -d' ' -f2) \
+  || die "$vendor's commit message names no sha256"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+if [ -z "$tgz" ]; then
+  tgz=$work/cnc-$version.tgz
+  curl -fsSL -o "$tgz" "https://repo.blackduck.com/cloudnative/cnc-$version.tgz" || die "can't download cnc-$version.tgz"
+fi
+got=$(sha256sum "$tgz" | cut -d' ' -f1)
+[ "$got" = "$sha" ] || die "cnc-$version.tgz has sha256 $got, not $sha"
+mkdir "$work/vendor" "$work/applied" "$work/branch"
+tar -xzf "$tgz" -C "$work/vendor"
+g archive "$vendor" cnc | tar -x -C "$work/branch"
+diff -r "$work/vendor/cnc" "$work/branch/cnc" >/dev/null || die "the tgz's contents differ from $vendor's tree"
+rm -rf "$work/branch/cnc"
+
+# 2. Linear.
+[ -z "$(g rev-list --merges "$vendor..$branch")" ] || die "$branch has merge commits since $vendor; cherry-pick instead"
+
+# The patches.
+dir=$out/$name
+[ ! -e "$dir" ] || die "$dir exists already"
+mkdir -p "$dir"
+g format-patch -q --notes --no-signature --zero-commit -o "$dir" "$vendor..$branch" -- cnc
+echo "$sha  cnc-$version.tgz" > "$dir/vendor.sha256"
+count=$(ls "$dir"/*.patch 2>/dev/null | wc -l)
+
+# 3. Each patch names its vendor defect.
+for p in "$dir"/*.patch; do
+  [ -e "$p" ] || break
+  msg=$(sed -n '/^Subject: /,/^diff --git /p' "$p")
+  if ! grep -qE 'COVERITY-[0-9]+' <<<"$msg"; then
+    if [ $draft = 1 ]; then warn "$(basename "$p") names no COVERITY ticket"
+    else rm -rf "$dir"; die "$(basename "$p") names no COVERITY ticket"; fi
+  fi
+done
+
+# 4. Applied to the tgz, the patches give the branch.
+cp -r "$work/vendor/cnc" "$work/applied/cnc"
+for p in "$dir"/*.patch; do
+  [ -e "$p" ] || break
+  (cd "$work/applied" && g apply --whitespace=nowarn "$p") || { rm -rf "$dir"; die "$(basename "$p") doesn't apply"; }
+done
+g archive "$branch" cnc | tar -x -C "$work/branch"
+diff -r "$work/applied/cnc" "$work/branch/cnc" >/dev/null || { rm -rf "$dir"; die "the patched tgz differs from $branch"; }
+
+# 5. The version.
+v=$(sed -n 's/^version:[[:space:]]*//p' "$work/applied/cnc/Chart.yaml" | tr -d "\"'\r ")
+[ "$v" = "$version" ] || { rm -rf "$dir"; die "the chart's version is $v, not $version"; }
+
+# 6. helm template.
+if command -v helm >/dev/null; then
+  images=$(helm template cnc "$work/applied/cnc" 2>"$work/helm.err" | sed -n 's/^[[:space:]-]*image:[[:space:]]*//p' | tr -d "\"'" | sort -u) \
+    || { cat "$work/helm.err" >&2; rm -rf "$dir"; die "helm template fails"; }
+  echo "images helm template lists:"; sed 's/^/  /' <<<"$images"
+elif [ $draft = 1 ]; then warn "no helm: images not listed"
+else rm -rf "$dir"; die "no helm: can't check helm template"; fi
+
+[ $draft = 1 ] && warn "DRAFT: $dir is not for delivery"
+echo "$dir: $count patches against cnc-$version.tgz (sha256 $sha)"
