@@ -15,7 +15,8 @@
 #      published before the rule, in a git note (refs/notes/commits, which format-patch --notes carries);
 #   4. the patches, applied in order to the published tgz, give exactly the branch's tree;
 #   5. the chart's version is <version> (puppet reads it);
-#   6. helm template renders, and the images it lists are printed (EzUpgrade copies exactly those).
+#   6. helm template renders with tools/check-values.yaml (the keys EzUpgrade sets), and the images it lists are
+#      printed (EzUpgrade copies exactly those).
 # --draft turns 3 and a missing helm into warnings; a draft directory is never delivered.
 # --tgz uses a local copy of the vendor tgz instead of downloading it (it's still checked).
 set -euo pipefail
@@ -103,7 +104,7 @@ v=$(sed -n 's/^version:[[:space:]]*//p' "$work/applied/cnc/Chart.yaml" | tr -d "
 
 # 6. helm template.
 if command -v helm >/dev/null; then
-  images=$(helm template cnc "$work/applied/cnc" 2>"$work/helm.err" | sed -n 's/^[[:space:]-]*image:[[:space:]]*//p' | tr -d "\"'" | sort -u) \
+  images=$(helm template cnc "$work/applied/cnc" -f "$repo/tools/check-values.yaml" 2>"$work/helm.err" | sed -n 's/^[[:space:]-]*image:[[:space:]]*//p' | tr -d "\"'" | sort -u) \
     || { cat "$work/helm.err" >&2; rm -rf "$dir"; die "helm template fails"; }
   echo "images helm template lists:"; sed 's/^/  /' <<<"$images"
 elif [ $draft = 1 ]; then warn "no helm: images not listed"
