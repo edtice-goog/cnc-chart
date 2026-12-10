@@ -117,7 +117,9 @@
   value: ""
   {{- end}}
 - name: REDIS_SECURE
-  value: {{ (index .Values .serviceName).redis.secure | default .Values.global.redis.secure | quote}}
+  {{- /* An explicit false here wins over the global value (| default treated false as unset). */}}
+  {{- $redisSecure := (index .Values .serviceName).redis.secure }}
+  value: {{ ternary $redisSecure .Values.global.redis.secure (kindIs "bool" $redisSecure) | quote }}
 - name: REDIS_CACERT
 {{- if or (index .Values .serviceName).redis.cacertSecret .Values.global.redis.cacertSecret }}
   value: /etc/redis/ssl/ca.crt
@@ -125,5 +127,6 @@
   value: ""
 {{- end}}
 - name: REDIS_VERIFY_HOSTNAME
-  value: {{ (index .Values .serviceName).redis.verifyHostName | default .Values.global.redis.verifyHostName | quote}}
+  {{- $redisVerify := (index .Values .serviceName).redis.verifyHostName }}
+  value: {{ ternary $redisVerify .Values.global.redis.verifyHostName (kindIs "bool" $redisVerify) | quote }}
 {{- end }}
