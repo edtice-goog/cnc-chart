@@ -18,6 +18,8 @@ triage-suggestion-service:
       image:
         repository: localhost:5000/hashicorp/vault
         tag: 1.21.2
+minio:
+  defaultBuckets: "cnc-uploads-bucket, coverity-cache, triage-artifacts"
 # last in the file, as puppet has it: the effective global registry on EzUpgrade's hosts
 global:
   imageRegistry: localhost:5000
