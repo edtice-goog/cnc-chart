@@ -1,0 +1,68 @@
+# Values tools/patch-dir.sh renders each level with (helm template). They mirror the keys EzUpgrade's puppet sets
+# (bds_coverity_cn's cnc-values.yaml.erb), with placeholder hosts and names and no secrets, so the check also shows
+# that every level still takes them. A level must render with this file unchanged.
+imageRegistry: localhost:5000
+global:
+  imagePullSecret: cnc-pull-secret
+  licenseSecretName: cnc-license
+  security:
+    allowInsecureImages: true
+  postgres:
+    host: cnc-postgresql.coverity.svc.cluster.local
+    port: 5432
+    user: coverity
+    password: placeholder
+    database: postgres
+    sslmode: disable
+  redis:
+    host: cnc-redis-master
+    port: 6379
+    authEnabled: false
+    secure: false
+  ingress:
+    className: nginx
+  certificates:
+    mode: builtIn
+    schedule: "30 5 * * 6"
+    timeZone: America/New_York
+    restarts:
+      forceBefore: 192h
+onPrem:
+  redis: true
+  minio: true
+cim:
+  route:
+    enabled: false
+  cimweb:
+    webUrl: https://cnc.example.test
+  adminPasswordSecret: cnc-admin-password
+scan-services:
+  enabled: true
+  cache-service:
+    bucketName: coverity-cache
+    storageProvider: minio
+    minio:
+      host: cnc-minio
+      port: 9000
+      secret: cnc-minio
+      secure: false
+    redis:
+      host: cnc-redis-master
+      port: 6379
+      database: "0"
+  storage-service:
+    storageType: minio
+    endpoint:
+      internal:
+        url: http://cnc-minio:9000
+      external:
+        url: http://cnc-minio:9000
+    minio:
+      bucket: coverity-storage
+      region: us-east-1
+      secret:
+        name: cnc-minio
+minio:
+  auth:
+    rootUser: placeholder
+    rootPassword: placeholder
