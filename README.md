@@ -69,11 +69,20 @@ Each directory is complete against the vendor's tgz (not stacked on the level be
 ## Installing
 
 ```bash
-tools/patch-dir.sh 2026.9.1 basic out/
-curl -fsSLO https://repo.blackduck.com/cloudnative/cnc-2026.9.1.tgz && sha256sum -c out/cnc-2026.9.1/vendor.sha256
-tar -xzf cnc-2026.9.1.tgz && git apply out/cnc-2026.9.1/*.patch
+tools/patch-dir.sh 2026.9.1 basic /tmp/out/
+cd "$(mktemp -d)"                       # outside any git checkout: see below
+curl -fsSLO https://repo.blackduck.com/cloudnative/cnc-2026.9.1.tgz
+cp /tmp/out/cnc-2026.9.1/vendor.sha256 . && sha256sum -c vendor.sha256
+tar -xzf cnc-2026.9.1.tgz && git apply -v /tmp/out/cnc-2026.9.1/*.patch
 helm upgrade --install cnc ./cnc -n coverity -f your-values.yaml --wait --timeout 25m
 ```
+
+Apply the patches outside any git checkout. Inside one, `git apply` takes paths relative to that repository and
+skips, without an error, every file outside the current directory, so the chart installs unpatched. `-v` lists each
+file it changes; with `GIT_CEILING_DIRECTORIES` set to the parent directory it's safe anywhere.
+
+`cim.cimweb.adminPasswordSecret`'s password must meet Connect's password policy (a symbol among others). Otherwise
+the password-setup Job, a pre-install and pre-upgrade hook, fails and the install or upgrade stops.
 
 Or from a checkout of the level's branch: `helm package cnc`, then install the tgz. The same values as the vendor's
 chart work unchanged; the new ones have working defaults. An upgrade from the vendor's chart of the same version takes
