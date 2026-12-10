@@ -3,6 +3,8 @@
 # that every level still takes them. A level must render with this file unchanged.
 imageRegistry: localhost:5000
 global:
+  # the subcharts (scan-services, minio, redis, postgresql) read only the global registry
+  imageRegistry: localhost:5000
   imagePullSecret: cnc-pull-secret
   licenseSecretName: cnc-license
   security:
@@ -36,6 +38,9 @@ cim:
   cimweb:
     webUrl: https://cnc.example.test
     adminPasswordSecret: cnc-admin-password
+    tlsSidecar:
+      # the chart's default is Docker Hub; a host that mirrors the images sets its own
+      registry: localhost:5000
 scan-services:
   enabled: true
   cache-service:
