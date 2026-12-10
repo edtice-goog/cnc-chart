@@ -16,7 +16,9 @@
 #   4. the patches, applied in order to the published tgz, give exactly the branch's tree;
 #   5. the chart's version is <version> (puppet reads it);
 #   6. helm template renders with tools/check-values.yaml (the keys EzUpgrade sets), and the images it lists are
-#      printed (EzUpgrade copies exactly those).
+#      printed, found as EzUpgrade's get_images finds them: every `image: <ref>` or `value: <ref>` line (a leading
+#      "- " allowed, quotes stripped) whose ref looks like registry/path:tag. An image the cluster runs that isn't on
+#      such a line won't be copied. Images not at check-values' imageRegistry are flagged: get_images refuses them.
 # --draft turns 3 and a missing helm into warnings; a draft directory is never delivered.
 # --tgz uses a local copy of the vendor tgz instead of downloading it (it's still checked).
 set -euo pipefail
@@ -104,9 +106,18 @@ v=$(sed -n 's/^version:[[:space:]]*//p' "$work/applied/cnc/Chart.yaml" | tr -d "
 
 # 6. helm template.
 if command -v helm >/dev/null; then
-  images=$(helm template cnc "$work/applied/cnc" -f "$repo/tools/check-values.yaml" 2>"$work/helm.err" | sed -n 's/^[[:space:]-]*image:[[:space:]]*//p' | tr -d "\"'" | sort -u) \
+  helm template cnc "$work/applied/cnc" -f "$repo/tools/check-values.yaml" > "$work/rendered.yaml" 2>"$work/helm.err" \
     || { cat "$work/helm.err" >&2; rm -rf "$dir"; die "helm template fails"; }
-  echo "images helm template lists:"; sed 's/^/  /' <<<"$images"
+  # as get_images finds them: `image: <ref>` or `value: <ref>` lines whose ref is registry/path:tag or @sha256
+  images=$(sed -nE 's/^[[:space:]]*(-[[:space:]]*)?(image|value):[[:space:]]*//p' "$work/rendered.yaml" | tr -d "\"'\r" \
+    | grep -E '^[a-z0-9.-]+(:[0-9]+)?/[A-Za-z0-9._/-]+(:[A-Za-z0-9._-]+|@sha256:[0-9a-f]{64})$' | sort -u || true)
+  registry=$(sed -n 's/^imageRegistry:[[:space:]]*//p' "$repo/tools/check-values.yaml" | tr -d "\"' \r")
+  echo "images helm template lists (as get_images finds them):"; sed 's/^/  /' <<<"$images"
+  elsewhere=$(grep -v "^$registry/" <<<"$images" || true)
+  if [ -n "$elsewhere" ]; then
+    msg="not at imageRegistry $registry, which get_images refuses: $(tr '\n' ' ' <<<"$elsewhere")"
+    if [ $draft = 1 ]; then warn "$msg"; else rm -rf "$dir"; die "$msg"; fi
+  fi
 elif [ $draft = 1 ]; then warn "no helm: images not listed"
 else rm -rf "$dir"; die "no helm: can't check helm template"; fi
 
