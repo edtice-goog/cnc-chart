@@ -1,0 +1,8 @@
+# Mirrors config/values.d/analysis-kits.yaml (bds_coverity_cn): the analysis-kits native sidecar in Connect's pod.
+cim:
+  cimweb:
+    initContainers:
+      - name: analysis-kits
+        image: localhost:5000/library/python:3.13-alpine
+        restartPolicy: Always
+        command: ["python3", "-m", "http.server", "8000"]

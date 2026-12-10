@@ -1,0 +1,23 @@
+# Mirrors config/values.d/ai-triage.yaml (bds_coverity_ai_triage), on every EzUpgrade CNC host. Image keys as puppet
+# sets them; placeholder tags.
+triage-suggestion-service:
+  enabled: true
+  deployment:
+    imageRegistry: localhost:5000
+  workerDeployment:
+    imageRegistry: localhost:5000
+  rabbitmq:
+    global:
+      imageRegistry: ""
+    image:
+      registry: localhost:5000
+      repository: bitnamilegacy/rabbitmq
+      tag: 4.1.3-debian-12-r1
+  triage-vault:
+    server:
+      image:
+        repository: localhost:5000/hashicorp/vault
+        tag: 1.21.2
+# last in the file, as puppet has it: the effective global registry on EzUpgrade's hosts
+global:
+  imageRegistry: localhost:5000
