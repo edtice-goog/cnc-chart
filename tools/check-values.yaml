@@ -43,6 +43,10 @@ cim:
   cimweb:
     webUrl: https://cnc.example.test
     adminPasswordSecret: cnc-admin-password
+    # puppet imports the licence from global.licenseSecretName (key license.dat) at every install and upgrade
+    updateLicense:
+      enabled: true
+      force: true
     tlsSidecar:
       registry: localhost:5000
       image: library/nginx
