@@ -28,6 +28,15 @@ keys, each documented. The chart's version is the vendor's at every level.
 | **The scan and storage databases are created where `/bin/sh` isn't bash.** Their migrations tested `createDatabase` with `[[ ]]` under `/bin/sh`; the test is POSIX now. | COVERITY-859 | 2026.9.1 |
 | **The cache service's `redis.secure` and `redis.verifyHostName` can be `false` when the global value is `true`.** Helm's `default` treated `false` as unset. | COVERITY-860 | 2026.9.1 |
 
+### Secured: the changes
+
+On top of basic's. A changed default keeps its key: set the vendor's value to get the vendor's behaviour back.
+
+| Change | Vendor defect |
+|---|---|
+| **The commit server's Ingress only when an Ingress is asked for.** With more than one Connect replica or pgpool on, the chart made a commit-server Ingress even with `cim.ingress.enabled` and `global.ingress.enabled` false. It now follows the same switch as Connect's own Ingress. | COVERITY-878 |
+| **Connect trusts forwarded headers only from a proxy's address.** `cim.cimweb.loadBalancer.trustedRegex` was `.*`, so any client could set the forwarded address and protocol Connect acts on (SAML among them). The default now covers loopback (the TLS sidecar), the private ranges (an ingress controller or Gateway pod), link-local and carrier-grade NAT, as Tomcat's own default does. Where the proxy in front of Connect has another address, add it. | COVERITY-879 |
+
 ## Patch directories
 
 What gets installed is the vendor's published tgz plus one level's patches, applied in order. `tools/patch-dir.sh`
