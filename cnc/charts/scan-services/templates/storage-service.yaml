@@ -78,8 +78,7 @@ spec:
           - /bin/sh
           - -ec
           - |
-            set -x
-
+            # no set -x: it would print PGPASSWORD (CNC-4624)
             if [ "$CREATE_DATABASE" = true ]; then
               prefix="sslmode=$POSTGRES_SSLMODE sslrootcert=$POSTGRES_SSLROOTCERT"
 
