@@ -392,7 +392,9 @@ cim:
   cimtools:
 
     # if true, the statefulset is created; otherwise, it is not
-    enabled: true
+    # Off by default (the vendor's default is true): its pod holds Connect's database credentials. The setup and
+    # password Jobs use the cim-tools image either way.
+    enabled: false
 
     # The image name to use
     image: "cim-tools"
@@ -961,7 +963,8 @@ cnc-db-admin:
 
   # If true, a deployment with a replica count of 0 will be created.  The deployment will then have
   #   to be scaled up to 1 replica.  If false, the deployment will not be created.
-  enabled: true
+  # Off by default (the vendor's default is true): its pod holds the database admin credentials.
+  enabled: false
 
   # additional volumes to add to the cnc-db-admin pod
   extraVolumes: []
