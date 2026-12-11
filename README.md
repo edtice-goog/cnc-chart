@@ -86,7 +86,7 @@ the password-setup Job, a pre-install and pre-upgrade hook, fails and the instal
 
 On OpenShift, set `global.openshift: true` with the admin guide's OpenShift values (the guide doesn't mention it).
 Without it, when AI triage is enabled, the vendor's Vault subchart asks for fixed user and group IDs, which
-restricted-v2 refuses. The certificate keeper leaves its user to OpenShift by itself.
+restricted-v2 refuses (COVERITY-900). The certificate keeper leaves its user to OpenShift by itself.
 
 Or from a checkout of the level's branch: `helm package cnc`, then install the tgz. The same values as the vendor's
 chart work unchanged; the new ones have working defaults. An upgrade from the vendor's chart of the same version takes
