@@ -197,7 +197,8 @@ spec:
     {{- end }}
   selector:
     {{- include "cim.common.selectorLabels" . | nindent 4 }}
-{{- if not .Values.cim.gateway.enabled }}
+{{- /* only when an Ingress is asked for, as for Connect's own (ingress.yaml) */}}
+{{- if and (not .Values.cim.gateway.enabled) (or .Values.cim.ingress.enabled .Values.global.ingress.enabled) }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
