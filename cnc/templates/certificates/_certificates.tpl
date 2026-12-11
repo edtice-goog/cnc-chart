@@ -148,8 +148,14 @@ restartPolicy: Never
 imagePullSecrets:
   - name: {{ $.Values.imagePullSecret | default $.Values.global.imagePullSecret }}
 {{- end }}
+{{- /* OpenShift assigns the user from the namespace's range and refuses any other (restricted-v2), as the vendor's helpers allow for */}}
+{{- $sc := dict "runAsNonRoot" true "seccompProfile" (dict "type" "RuntimeDefault") }}
+{{- if not ($.Capabilities.APIVersions.Has "security.openshift.io/v1") }}
+{{- $_ := set $sc "runAsUser" 5000 }}
+{{- $_ := set $sc "runAsGroup" 5000 }}
+{{- end }}
 securityContext:
-  {{- toYaml ($c.podSecurityContext | default (dict "runAsNonRoot" true "runAsUser" 5000 "runAsGroup" 5000 "seccompProfile" (dict "type" "RuntimeDefault"))) | nindent 2 }}
+  {{- toYaml ($c.podSecurityContext | default $sc) | nindent 2 }}
 {{- with $c.nodeSelector }}
 nodeSelector:
   {{- toYaml . | nindent 2 }}
