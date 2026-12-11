@@ -2,6 +2,21 @@
 {{- $useTLS := or (index .Values "scan-services").enabled .Values.cim.cimweb.tlsSidecar.enabled }}
 {{- $v1Openshift := .Capabilities.APIVersions.Has "security.openshift.io/v1" }}
 {{- if .Values.cim.cimweb.enabled -}}
+{{- if gt (int .Values.cim.cimweb.replicas) 1 }}
+# More than one replica: a node drain keeps the others running (F29, COVERITY-889). One replica gets none, which would
+# block the drain.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "cnc.fullname" . }}-{{ .serviceName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "service.selectorLabels" . | nindent 6 }}
+---
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -31,6 +46,7 @@ spec:
     spec:
       {{- include "cnc.securityContext.pod" . }}
       automountServiceAccountToken: {{ (index .Values .serviceName).automountServiceAccountToken }}
+      serviceAccountName: {{ include "cnc.fullname" $ }}-cim
       {{- if or .Values.imagePullSecret .Values.global.imagePullSecret }}
       imagePullSecrets:
         - name: {{ .Values.imagePullSecret | default .Values.global.imagePullSecret }}
@@ -55,6 +71,21 @@ spec:
           {{- include "cnc.securityContext.container" (dict "containerName" "tlsSidecar" "Values" .Values.cim.cimweb "Capabilities" .Capabilities) | indent 10 }}
           ports:
             {{- include "tlsSidecar.common.ports" . | indent 12 }}
+          readinessProbe:
+            httpGet:
+              path: /tls-sidecar-ready
+              port: 8443
+              scheme: HTTPS
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /tls-sidecar-ready
+              port: 8443
+              scheme: HTTPS
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
           resources:
             limits:
               cpu: "0.1"

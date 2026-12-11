@@ -86,6 +86,10 @@ spec:
         {{- include "triage-suggestion-service.llmEnvVars" $ | nindent 8 }}
         {{- include "triage-suggestion-service.vaultEnvVars" $ | nindent 8 }}
         {{- include "triage-suggestion-service.llmKeyEncryptionEnvVars" $ | nindent 8 }}
+        {{- with .Values.workerDeployment.readinessProbe }}
+        readinessProbe:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
         {{- if .Values.workerDeployment.resources }}
         resources:
           {{- toYaml .Values.workerDeployment.resources | nindent 10 }}

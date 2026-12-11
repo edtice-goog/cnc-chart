@@ -54,6 +54,7 @@ spec:
         app.kubernetes.io/name: cim-setup
     spec:
       automountServiceAccountToken: {{ (index .Values.cim "setupJob").automountServiceAccountToken }}
+      serviceAccountName: {{ include "cnc.fullname" $ }}-cim-setup
       activeDeadlineSeconds: {{ .Values.cim.setupJob.activeDeadlineSeconds }}
       {{- include "cnc.securityContext.pod" . }}
       {{- if or .Values.imagePullSecret .Values.global.imagePullSecret }}

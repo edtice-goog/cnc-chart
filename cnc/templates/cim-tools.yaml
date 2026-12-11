@@ -28,6 +28,7 @@ spec:
         {{- include "service.selectorLabels" . | nindent 8 }}
     spec:
       automountServiceAccountToken: {{ .Values.cim.cimtools.automountServiceAccountToken }}
+      serviceAccountName: {{ include "cnc.fullname" $ }}-cim
       {{- include "cnc.securityContext.pod" . }}
       {{- if or .Values.imagePullSecret .Values.global.imagePullSecret }}
       imagePullSecrets:

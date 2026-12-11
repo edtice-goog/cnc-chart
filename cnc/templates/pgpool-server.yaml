@@ -1,6 +1,21 @@
 {{- $_ :=  set . "serviceName" "pgpool" }}
 {{- if and .Values.cim.pgpool.enabled (gt (int .Values.cim.pgpool.replicas) 0) -}}
 ---
+{{- if gt (int .Values.cim.pgpool.replicas) 1 }}
+# More than one replica: a node drain keeps the others running (F29, COVERITY-889). One replica gets none, which would
+# block the drain.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "cnc.fullname" . }}-{{ .serviceName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "service.selectorLabels" . | nindent 6 }}
+---
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -35,6 +50,7 @@ spec:
         {{- include "service.selectorLabels" . | nindent 12 }}
     spec:
       automountServiceAccountToken: {{ (index .Values.cim .serviceName).automountServiceAccountToken }}
+      serviceAccountName: {{ include "cnc.fullname" $ }}-cim
       # Pod Security "restricted" (F01); the container's own context sets the user
       securityContext:
         seccompProfile:
@@ -88,6 +104,14 @@ spec:
             value: $(POSTGRES_PASSWORD)
           - name: PGPOOL_BACKEND_NODES
             value: 0:$(POSTGRES_HOST)
+        {{- with .Values.cim.pgpool.readinessProbe }}
+        readinessProbe:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .Values.cim.pgpool.livenessProbe }}
+        livenessProbe:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
         resources:
           {{- toYaml .Values.cim.pgpool.resources | nindent 12 }}
         volumeMounts:

@@ -25,6 +25,11 @@ data:
           ssl_ecdh_curve            {{ index .Values.cim.cimweb.tlsSidecar.nginxConfig "ssl_ecdh_curve" | default "X25519:prime256v1" }};
           ssl_dhparam               /tmp/ssl/ffdhe2048.pem;
           client_max_body_size      {{ index .Values.cim.cimweb.tlsSidecar.nginxConfig "client_max_body_size" | default "100m" }};
+          # the sidecar's own readiness, answered here and not by Connect (F29, COVERITY-889)
+          location = /tls-sidecar-ready {
+            access_log off;
+            return 200 "ok";
+          }
           location / {
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
             proxy_set_header Host $http_host;

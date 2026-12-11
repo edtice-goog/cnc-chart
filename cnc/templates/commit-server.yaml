@@ -7,6 +7,21 @@
 {{- $pgpoolEnabled := and .Values.cim.pgpool.enabled (gt (int .Values.cim.pgpool.replicas) 0) }}
 
 {{- if or (and (gt (int .Values.cim.cimweb.replicas) 1) (gt (int (index .Values.cim .serviceName).replicas) 0) .Values.cim.cimweb.enabled) (and .Values.cim.pgpool.enabled (gt (int .Values.cim.pgpool.replicas) 0)) -}}
+{{- if gt (int (index .Values.cim .serviceName).replicas) 1 }}
+# More than one replica: a node drain keeps the others running (F29, COVERITY-889). One replica gets none, which would
+# block the drain.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "cnc.fullname" . }}-{{ .serviceName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "cim.common.selectorLabels" . | nindent 6 }}
+---
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -37,6 +52,7 @@ spec:
         {{- include "cim.common.selectorLabels" . | nindent 8 }}
     spec:
       automountServiceAccountToken: {{ (index .Values.cim).automountServiceAccountToken }}
+      serviceAccountName: {{ include "cnc.fullname" $ }}-cim
       {{- include "cnc.securityContext.pod" . }}
       {{- if or .Values.imagePullSecret .Values.global.imagePullSecret }}
       imagePullSecrets:
@@ -62,6 +78,21 @@ spec:
           {{- include "cnc.securityContext.container" (dict "containerName" "tlsSidecar" "Values" .Values.cim.cimweb "Capabilities" .Capabilities) | indent 10 }}
           ports:
             {{- include "tlsSidecar.common.ports" . | indent 12 }}
+          readinessProbe:
+            httpGet:
+              path: /tls-sidecar-ready
+              port: 8443
+              scheme: HTTPS
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /tls-sidecar-ready
+              port: 8443
+              scheme: HTTPS
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
           resources:
             limits:
               cpu: "0.1"

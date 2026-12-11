@@ -925,6 +925,14 @@ cim:
     # Set cim.pgpool.replicas greater than 1 for a horizontally scaled deployment.
     replicas: 1
 
+    # Probes for the pgpool container (F29, COVERITY-889; the vendor's chart had none). Empty by default because the
+    # image's tools aren't known; use exec or HTTP, not tcpSocket, under Istio ambient. For example:
+    #   readinessProbe:
+    #     exec:
+    #       command: ["sh", "-c", "pg_isready -h 127.0.0.1 -p 5432"]
+    readinessProbe: {}
+    livenessProbe: {}
+
     # additional annotations to add to the deployment metadata.  This is a dictionary
     annotations: {}
 
@@ -981,6 +989,16 @@ cnc-db-admin:
 
   # control whether a service account token is automatically mounted into a pod
   automountServiceAccountToken: false
+
+  # resources for its container (F29, COVERITY-889; the vendor's chart set none). Enough for psql and pg_dump of a
+  # schema; raise the limit for a large dump.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
 
 
 # scan-services runs Coverity analysis in the cluster
@@ -1580,3 +1598,9 @@ onPrem:
 #     certFilename: "certificate.pem"
 #     certKeyFilename: "key.pem"
 #     certificatesSecret: "postgres-certificates-tls-secret"
+
+# The bundled MinIO (onPrem.minio). Its Prometheus metrics need a token (F29, COVERITY-889); the subchart's default,
+# public, served them to anyone who could reach MinIO. A scraper gets one with `mc admin prometheus generate`.
+minio:
+  metrics:
+    prometheusAuthType: jwt

@@ -400,6 +400,16 @@ volumes:
       mountPath: /etc/triage-suggestion-service/secrets
       name: triage-suggestion-service-secrets
 workerDeployment:
+  # The worker serves only metrics (METRICS_PORT); ready once that answers (F29, COVERITY-889; the vendor's chart had
+  # no probe). HTTP, not a TCP connect, so it works under Istio ambient.
+  readinessProbe:
+    httpGet:
+      path: /metrics
+      port: 9090
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 3
   annotations:
     prometheus.io/path: /metrics
     prometheus.io/port: '9090'
