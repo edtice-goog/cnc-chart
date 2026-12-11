@@ -11,7 +11,8 @@
 #   1. the published tgz has the sha256 that vendor/cnc-<version>'s commit message names, and its contents are exactly
 #      that commit's tree;
 #   2. the branch is linear from vendor/cnc-<version> (no merges: format-patch drops them);
-#   3. every patch names a COVERITY ticket (the vendor defect it works around) in its message or, for a commit
+#   3. every patch names a vendor ticket, CNC-<n> or COVERITY-<n> (the defect it works around; COVERITY tickets are
+#      moving to CNC), in its message or, for a commit
 #      published before the rule, in a git note (refs/notes/commits, which format-patch --notes carries);
 #   4. the patches, applied in order to the published tgz, give exactly the branch's tree;
 #   5. the chart's version is <version> (puppet reads it);
@@ -89,9 +90,9 @@ count=$(ls "$dir"/*.patch 2>/dev/null | wc -l)
 for p in "$dir"/*.patch; do
   [ -e "$p" ] || break
   msg=$(sed -n '/^Subject: /,/^diff --git /p' "$p")
-  if ! grep -qE 'COVERITY-[0-9]+' <<<"$msg"; then
-    if [ $draft = 1 ]; then warn "$(basename "$p") names no COVERITY ticket"
-    else rm -rf "$dir"; die "$(basename "$p") names no COVERITY ticket"; fi
+  if ! grep -qE '(CNC|COVERITY)-[0-9]+' <<<"$msg"; then
+    if [ $draft = 1 ]; then warn "$(basename "$p") names no vendor ticket (CNC-<n> or COVERITY-<n>)"
+    else rm -rf "$dir"; die "$(basename "$p") names no vendor ticket (CNC-<n> or COVERITY-<n>)"; fi
   fi
 done
 
