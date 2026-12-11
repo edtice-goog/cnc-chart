@@ -523,6 +523,12 @@ scan-service:
         cpu: "100m"
         memory: "128Mi"
 
+  # Namespace for the analysis Jobs and their Secrets (F02, COVERITY-875). Empty: the release's own namespace, as the
+  # vendor's chart did, where the scan service's and cleanup's Roles cover every Secret (the CA key, database
+  # credentials, the licence). Set it to a namespace of its own and those Roles are made there instead, so neither has
+  # any rights in the release's namespace. The installer creates that namespace, and the image pull secret in it.
+  jobNamespace: ""
+
   dispatcher:
     imagePullPolicy: "IfNotPresent"
     interval: 5

@@ -169,12 +169,24 @@ spec:
       port: 9998
       protocol: TCP
       targetPort: 9998
----  
+---
+# The analysis Jobs' own service account: no Role, no token (F02/F15, COVERITY-875 and 892). It replaces scan-service's,
+# whose Role covers every Secret. scan-service 2026.9.1 doesn't apply DISPATCHER_JOB_SERVICEACCOUNT, so its Jobs run as
+# the namespace's default service account, which needs automountServiceAccountToken: false (see the README).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "scan-services.fullname" . }}-scan-job
+  namespace: {{ include "scan-services.jobNamespace" . }}
+  labels:
+    {{- include "chart.labels" . | nindent 4 }}
+automountServiceAccountToken: false
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: {{ include "scan-services.fullname" . }}-{{ .serviceName }}
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ include "scan-services.jobNamespace" . }}
 rules:
 # Permissions for managing kubernetes jobs
 - apiGroups: ["batch", "extensions"]
@@ -193,10 +205,11 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: {{ include "scan-services.fullname" . }}-{{ .serviceName }}
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ include "scan-services.jobNamespace" . }}
 subjects:
 - kind: "ServiceAccount"
   name: {{ include "scan-services.fullname" . }}-{{ .serviceName }}
+  namespace: {{ .Release.Namespace }}
 roleRef:
   kind: Role
   name: {{ include "scan-services.fullname" . }}-{{ .serviceName }}
@@ -335,13 +348,13 @@ spec:
           - name: API_PAGINATION_LIMIT
             value: {{ (index .Values .serviceName).api.pagination.limit | quote}}
           - name: STORAGE_HOST
-            value: {{ include "scan-services.fullname" . }}-storage-service
+            value: {{ include "scan-services.jobHost" (list $ (printf "%s-storage-service" (include "scan-services.fullname" .))) }}
           - name: DISPATCHER_COVERITY_CACHEURL
-            value: {{ printf "https://%s:%d" (list (include "scan-services.fullname" .) .cacheServiceName | join "-") (8443 | int) | quote}}
+            value: {{ printf "https://%s:%d" (include "scan-services.jobHost" (list $ (list (include "scan-services.fullname" .) .cacheServiceName | join "-"))) (8443 | int) | quote}}
           - name: DISPATCHER_JOB_SERVICEACCOUNT
-            value: {{ include "scan-services.fullname" . }}-scan-service
+            value: {{ include "scan-services.fullname" . }}-scan-job
           - name: DISPATCHER_JOB_RPC_HOST
-            value: {{ include "scan-services.fullname" . }}-scan-service
+            value: {{ include "scan-services.jobHost" (list $ (printf "%s-scan-service" (include "scan-services.fullname" .))) }}
           - name: DISPATCHER_COVERITY_IMAGEPULLSECRETS
             value: {{ .Values.imagePullSecret | default .Values.global.imagePullSecret }}
           - name: DISPATCHER_INTERVAL
@@ -396,9 +409,13 @@ spec:
           {{- end }}
           {{- end }}
           - name: DISPATCHER_JOB_NAMESPACE
+            {{- if (index .Values "scan-service").jobNamespace }}
+            value: {{ (index .Values "scan-service").jobNamespace | quote }}
+            {{- else }}
             valueFrom:
               fieldRef:
                 fieldPath: metadata.namespace
+            {{- end }}
           - name: UPLOAD_ARTIFACTS
             value: {{ (index .Values .serviceName).jobRunner.uploadArtifacts | quote }}
           {{- if or .Values.proxy.enabled .Values.global.proxy.enabled }}

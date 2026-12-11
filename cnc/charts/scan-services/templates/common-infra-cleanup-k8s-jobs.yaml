@@ -11,7 +11,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: {{ include "scan-services.fullname" . }}-cleanup-job-role
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ include "scan-services.jobNamespace" . }}
 rules:
   - apiGroups:
       - batch
@@ -50,10 +50,11 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: {{ include "scan-services.fullname" . }}-cleanup-job
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ include "scan-services.jobNamespace" . }}
 subjects:
   - kind: ServiceAccount
     name: {{ include "scan-services.fullname" . }}-cleanup-job
+    namespace: {{ .Release.Namespace }}
 roleRef:
   kind: Role
   name: {{ include "scan-services.fullname" . }}-cleanup-job-role
@@ -128,9 +129,13 @@ spec:
               {{- include "scan-services.securityContext.container" (dict "containerName" .serviceName "Values" .Values "Capabilities" .Capabilities) | indent 14 }}
               env:
                 - name: CNC_KUBERNETES_NAMESPACE
+                  {{- if (index .Values "scan-service").jobNamespace }}
+                  value: {{ (index .Values "scan-service").jobNamespace | quote }}
+                  {{- else }}
                   valueFrom:
                     fieldRef:
                       fieldPath: metadata.namespace
+                  {{- end }}
                 - name: OPERATION
                   value: "cleanup"
                 - name: CLEANUP_FAILED_JOBS

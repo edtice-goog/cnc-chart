@@ -4,7 +4,8 @@ The certificate keeper (global.certificates): files/certificates/keeper.sh, run
   - after every install and upgrade (hook "post"): what still runs with old certificates is restarted;
   - on global.certificates.schedule (CronJob): renewals, restarts and the report.
 The hooks get their own ServiceAccount, Role and ConfigMap, since the release's own objects don't exist yet before an
-install. The CronJob uses the release's objects.
+install; the hooks' ServiceAccount, Role and RoleBinding are deleted once each hook succeeds. The CronJob uses the
+release's objects.
 */ -}}
 {{- if include "cnc.certificates.enabled" . }}
 {{- include "cnc.certificates.validate" . }}
@@ -21,7 +22,8 @@ metadata:
   annotations:
     helm.sh/hook: pre-install,pre-upgrade,post-install,post-upgrade
     helm.sh/hook-weight: "-14"
-    helm.sh/hook-delete-policy: before-hook-creation
+    # gone once the hook succeeds: no Secret rights left behind between upgrades (F02, COVERITY-875)
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
   {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -33,7 +35,8 @@ metadata:
   annotations:
     helm.sh/hook: pre-install,pre-upgrade,post-install,post-upgrade
     helm.sh/hook-weight: "-14"
-    helm.sh/hook-delete-policy: before-hook-creation
+    # gone once the hook succeeds: no Secret rights left behind between upgrades (F02, COVERITY-875)
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
   {{- end }}
 rules:
   {{- include "cnc.certificates.rules" $ | nindent 2 }}
@@ -47,7 +50,8 @@ metadata:
   annotations:
     helm.sh/hook: pre-install,pre-upgrade,post-install,post-upgrade
     helm.sh/hook-weight: "-14"
-    helm.sh/hook-delete-policy: before-hook-creation
+    # gone once the hook succeeds: no Secret rights left behind between upgrades (F02, COVERITY-875)
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
   {{- end }}
 subjects:
   - kind: ServiceAccount

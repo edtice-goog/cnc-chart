@@ -164,6 +164,26 @@ stringData:
 {{- end }}
 
 {{/*
+Namespace of the analysis Jobs, their Secrets and the Roles that manage them (scan-service.jobNamespace, F02).
+*/}}
+{{- define "scan-services.jobNamespace" -}}
+{{- (index .Values "scan-service").jobNamespace | default .Release.Namespace -}}
+{{- end -}}
+
+{{/*
+A service's host name as the analysis Jobs reach it: the short name in the release's namespace, the full name (which
+the service certificates carry) when the Jobs run in a namespace of their own. Takes (list $ "<service name>").
+*/}}
+{{- define "scan-services.jobHost" -}}
+{{- $ := index . 0 }}{{- $name := index . 1 -}}
+{{- if eq (include "scan-services.jobNamespace" $) $.Release.Namespace -}}
+{{ $name }}
+{{- else -}}
+{{ $name }}.{{ $.Release.Namespace }}.svc.cluster.local
+{{- end -}}
+{{- end -}}
+
+{{/*
 securityContext for the scan-services pod level.
 */}}
 {{- define "scan-services.securityContext.pod" }}
