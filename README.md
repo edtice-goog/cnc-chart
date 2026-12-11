@@ -35,6 +35,7 @@ On top of basic's. A changed default keeps its key: set the vendor's value to ge
 | Change | Vendor defect |
 |---|---|
 | **The commit server's Ingress only when an Ingress is asked for.** With more than one Connect replica or pgpool on, the chart made a commit-server Ingress even with `cim.ingress.enabled` and `global.ingress.enabled` false. It now follows the same switch as Connect's own Ingress. | COVERITY-878 |
+| **The migrations don't print the database password.** The scan and storage services' database step ran under `set -x`, so its log showed `PGPASSWORD`. It no longer traces. | CNC-4624 |
 | **No database tool pods unless asked for.** `cnc-db-admin.enabled` and `cim.cimtools.enabled` were true, so a Deployment and a StatefulSet holding the database credentials sat in every install at 0 replicas, a scale away from running. Both now default to false. The setup and password Jobs still use the cim-tools image. A PersistentVolumeClaim the StatefulSet made stays. | COVERITY-884 |
 | **Not changed, but should be: proxy trust.** `cim.cimweb.loadBalancer.trustedRegex` stays `.*`, so Connect trusts forwarded headers from any client. Set it to the addresses of the TLS sidecar (loopback), the ingress controller or Gateway pods, and every load balancer whose forwarded headers Connect builds its URLs from. The default can't narrow it without breaking URLs behind a load balancer it doesn't list. | COVERITY-879 |
 
