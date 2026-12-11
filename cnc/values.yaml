@@ -550,7 +550,11 @@ cim:
     # validation for the request.
     loadBalancer:
       # this is used as the trusted_proxy.regex property in cim.properties
-      trustedRegex: ".*"
+      # The default trusts the addresses a proxy in the cluster or in the pod has: loopback (the TLS sidecar), the
+      # private ranges (an ingress controller or Gateway pod), link-local and carrier-grade NAT, as Tomcat's own
+      # internalProxies does. ".*" (the vendor's default) trusts forwarded headers from any client. Character classes
+      # instead of backslashes, so the value means the same whether cim.properties unescapes it or not.
+      trustedRegex: "^(127[.]0[.]0[.]1|0:0:0:0:0:0:0:1|::1|10([.][0-9]{1,3}){3}|172[.](1[6-9]|2[0-9]|3[01])([.][0-9]{1,3}){2}|192[.]168([.][0-9]{1,3}){2}|169[.]254([.][0-9]{1,3}){2}|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])([.][0-9]{1,3}){2})$"
 
     # additional annotations to add to the pod metadata.  This is a dictionary
     podAnnotations: {}
