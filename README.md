@@ -41,7 +41,7 @@ tools/patch-dir.sh 2026.9.1 secured out/    # out/cnc-2026.9.1-secured/
 Each directory is complete against the vendor's tgz (not stacked on the level below). It's made only if:
 - the published tgz has the sha256 that the vendor commit names, and holds exactly that commit's tree;
 - the level's branch is linear from the vendor commit;
-- every patch names its vendor defect (`COVERITY-<n>`), in its message or, for commits published before that rule, in
+- every patch names its vendor defect (`CNC-<n>`, the vendor's project, or `COVERITY-<n>`, which is moving there), in its message or, for commits published before that rule, in
   a git note (`refs/notes/commits`, carried by `format-patch --notes`);
 - the patches applied to the tgz give exactly the branch's tree;
 - the chart's version is the vendor's;
