@@ -552,6 +552,10 @@ cim:
     # validation for the request.
     loadBalancer:
       # this is used as the trusted_proxy.regex property in cim.properties
+      # Should be changed: ".*" trusts forwarded headers from any client (COVERITY-879). Set it to the addresses
+      # that actually reach Connect: the TLS sidecar (loopback), the ingress controller or Gateway pods, and every
+      # load balancer in front of them whose forwarded headers Connect builds its URLs from. It stays ".*" here
+      # because a default that leaves a load balancer out gives wrong URLs.
       trustedRegex: ".*"
 
     # additional annotations to add to the pod metadata.  This is a dictionary
