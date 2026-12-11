@@ -363,6 +363,17 @@ triage-vault:
         memory: 64Mi
     standalone:
       enabled: true
+    # Pod Security "restricted" (F01), at container level so Vault's own pod defaults (its user and group, which
+    # global.openshift leaves to OpenShift) stay as they are
+    statefulSet:
+      securityContext:
+        container:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          capabilities:
+            drop: ["ALL"]
+          seccompProfile:
+            type: RuntimeDefault
   ui:
     enabled: false
 vault:

@@ -176,6 +176,9 @@ securityContext for the cnc pod level.
   {{- else }}
       securityContext:
         runAsNonRoot: true
+        # Pod Security "restricted" (F01)
+        seccompProfile:
+          type: RuntimeDefault
         {{- if .Capabilities.APIVersions.Has "security.openshift.io/v1" }}
         {{- else }}
         runAsUser: 5000
@@ -197,6 +200,8 @@ securityContext:
   runAsNonRoot: true
   allowPrivilegeEscalation: false
   {{ include "cnc.cim.setReadOnlyFileSystem" $containerName | nindent 2 }}
+  capabilities:
+    drop: ["ALL"]
 {{- if .Capabilities.APIVersions.Has "security.openshift.io/v1" }}
 {{- else }}
   {{ include "cnc.cim.setRunAsUserId" $containerName | nindent 2 }}
@@ -650,6 +655,12 @@ timeouts:
   {{- $postgresPort := .Values.cim.postgres.port | default .Values.global.postgres.port | default 5432 }}
   - name: wait-for-postgres
     image: {{ printf "%s/%s:%s%s" (required "A valid image registry entry is required." (.Values.cim.cimtools.registry | default .Values.imageRegistry | default .Values.global.imageRegistry )) (required "A valid image name (.Values.cim.cimtools.image) entry is required." .Values.cim.cimtools.image ) (.Values.cim.cimtools.version | default .Values.imageVersion | default .Values.global.imageVersion) (.Values.imageTagSuffix| default .Values.global.imageTagSuffix) | quote }}
+    # Pod Security "restricted" (F01)
+    securityContext:
+      runAsNonRoot: true
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: ["ALL"]
     resources:
       requests:
         memory: "256Mi"

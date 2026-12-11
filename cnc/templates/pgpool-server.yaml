@@ -35,6 +35,10 @@ spec:
         {{- include "service.selectorLabels" . | nindent 12 }}
     spec:
       automountServiceAccountToken: {{ (index .Values.cim .serviceName).automountServiceAccountToken }}
+      # Pod Security "restricted" (F01); the container's own context sets the user
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       {{- if or .Values.imagePullSecret .Values.global.imagePullSecret }}
       imagePullSecrets:
         - name: {{ .Values.imagePullSecret | default .Values.global.imagePullSecret }}

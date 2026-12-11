@@ -175,6 +175,9 @@ securityContext for the scan-services pod level.
   {{- else }}
       securityContext:
         runAsNonRoot: true
+        # Pod Security "restricted" (F01)
+        seccompProfile:
+          type: RuntimeDefault
         {{- if .Capabilities.APIVersions.Has "security.openshift.io/v1" }}
         {{- else }}
         runAsUser: 5000
@@ -196,6 +199,8 @@ securityContext:
   runAsNonRoot: true
   allowPrivilegeEscalation: false
   readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
 {{- if .Capabilities.APIVersions.Has "security.openshift.io/v1" }}
 {{- else }}
   runAsUser: 5000

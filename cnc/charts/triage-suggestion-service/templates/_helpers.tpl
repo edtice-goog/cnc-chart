@@ -603,10 +603,26 @@ Pod securityContext for deployments.
 On OpenShift, do not set runAsUser/runAsGroup/fsGroup by default so SCC can assign
 allowed IDs. On non-OpenShift clusters, use configured values.
 */}}
+{{/*
+Container securityContext for the deployments' containers: Pod Security "restricted" (F01). Off with the pod's
+securityContext.enabled, as the vendor's chart was.
+*/}}
+{{- define "triage-suggestion-service.containerSecurityContext" -}}
+{{- if .Values.securityContext.enabled }}
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
+{{- end }}
+{{- end -}}
+
 {{- define "triage-suggestion-service.podSecurityContext" -}}
 {{- if .Values.securityContext.enabled }}
 securityContext:
   runAsNonRoot: true
+  # Pod Security "restricted" (F01)
+  seccompProfile:
+    type: RuntimeDefault
   {{- if not (.Capabilities.APIVersions.Has "security.openshift.io/v1") }}
   {{- if .Values.securityContext.runAsUser }}
   runAsUser: {{ .Values.securityContext.runAsUser }}

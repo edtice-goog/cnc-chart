@@ -55,6 +55,7 @@ spec:
         image: "{{ .Values.standaloneDeployment.image }}:{{ .Values.standaloneDeployment.version | default .Chart.AppVersion }}"
         {{- end }}
         imagePullPolicy: {{ .Values.global.imagePullPolicy | default "IfNotPresent" }}
+        {{- include "triage-suggestion-service.containerSecurityContext" . | nindent 8 }}
         ports:
         - name: http
           containerPort: 8080
