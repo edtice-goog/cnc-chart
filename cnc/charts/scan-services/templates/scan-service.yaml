@@ -76,19 +76,34 @@ spec:
             value: "-Dcom.redhat.fips=false"
           {{ end }}
           {{- include "scan-services.postgres.environment" . | indent 10 }}
+          {{- with (index .Values .serviceName).postgres.migrationSecret }}
+          - name: MIGRATION_USERNAME
+            valueFrom:
+              secretKeyRef:
+                name: {{ . | quote }}
+                key: username
+          - name: MIGRATION_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: {{ . | quote }}
+                key: password
+          {{- end }}
           command:
             - /bin/sh
             - -ec
             - |
               # no set -x: it would print PGPASSWORD (CNC-4624)
+              # F22 (COVERITY-887): with postgres.migrationSecret, the database and schema are made with that login, and the
+              # service's own login is granted only read and write on them. Without it, one login for both, as before.
+              MIGRATION_USERNAME=${MIGRATION_USERNAME:-$POSTGRES_USERNAME}
+              MIGRATION_PASSWORD=${MIGRATION_PASSWORD:-$POSTGRES_PASSWORD}
+              prefix="sslmode=$POSTGRES_SSLMODE sslrootcert=$POSTGRES_SSLROOTCERT"
+              export PGHOST=${POSTGRES_HOST}
+              export PGPORT=${POSTGRES_PORT}
+              export PGUSER=${MIGRATION_USERNAME}
+              export PGPASSWORD=${MIGRATION_PASSWORD}
+
               if [ "$CREATE_DATABASE" = true ]; then
-                prefix="sslmode=$POSTGRES_SSLMODE sslrootcert=$POSTGRES_SSLROOTCERT"
-
-                export PGHOST=${POSTGRES_HOST}
-                export PGPORT=${POSTGRES_PORT}
-                export PGUSER=${POSTGRES_USERNAME}
-                export PGPASSWORD=${POSTGRES_PASSWORD}
-
                 RecordCount=$(psql "$prefix" --tuples-only --command "SELECT count(*) FROM pg_database WHERE datname='$POSTGRES_DATABASE'")
                 if [ "$RecordCount" -eq 0 ]; then
                   psql "$prefix" --command "create database \"$POSTGRES_DATABASE\" encoding UTF8"
@@ -99,10 +114,19 @@ spec:
 
               /liquibase/liquibase "--url=jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DATABASE}?sslmode=${POSTGRES_SSLMODE}&sslrootcert=${POSTGRES_SSLROOTCERT}" \
                 --changeLogFile=./changelog/changelog.xml \
-                --username="${POSTGRES_USERNAME}" \
-                --password="${POSTGRES_PASSWORD}" \
+                --username="${MIGRATION_USERNAME}" \
+                --password="${MIGRATION_PASSWORD}" \
                 --logLevel="${LOGLEVEL}" \
                 update
+
+              if [ "$MIGRATION_USERNAME" != "$POSTGRES_USERNAME" ]; then
+                psql "$prefix dbname=$POSTGRES_DATABASE" -v ON_ERROR_STOP=1 -v runtime="$POSTGRES_USERNAME" <<'SQL'
+              GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"runtime";
+              GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO :"runtime";
+              ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"runtime";
+              ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO :"runtime";
+              SQL
+              fi
           volumeMounts:
           {{ if or (index .Values "trust-stores").enabled (index .Values.global "trust-stores").enabled }}
           - name: import-postgres-root-certs

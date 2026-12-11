@@ -107,10 +107,13 @@
 - name: REDIS_DATABASE
   value: {{ required "A valid redis database entry is required." (index .Values .serviceName).redis.database | quote}}
 - name: REDIS_PASSWORD
-  {{- if or (index .Values .serviceName).redis.authEnabled .Values.global.redis.authEnabled }}
+  {{- /* An explicit false here wins over the global value, as for secure. With no passwordSecret, the one the parent
+       chart makes for the bundled Redis (F20, COVERITY-886); the parent fails the install when there is none. */}}
+  {{- $redisAuth := (index .Values .serviceName).redis.authEnabled }}
+  {{- if ternary $redisAuth .Values.global.redis.authEnabled (kindIs "bool" $redisAuth) }}
   valueFrom:
     secretKeyRef:
-      name: {{ required "A valid redis passwordSecret must be provided with key password." ((index .Values .serviceName).redis.passwordSecret | default .Values.global.redis.passwordSecret) | quote }}
+      name: {{ (index .Values .serviceName).redis.passwordSecret | default .Values.global.redis.passwordSecret | default (printf "%s-redis-password" .Release.Name) | quote }}
       key: password
       optional: false
   {{- else }}

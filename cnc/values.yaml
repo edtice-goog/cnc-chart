@@ -83,7 +83,9 @@ global:
     port: 5432
     # This has to be one of the values: "/disable/allow/prefer/require/verify-ca/verify-full"
     database: "postgres"
-    sslmode: "verify-ca"
+    # verify-full checks the server's name against its certificate as well as the CA; the vendor's verify-ca didn't
+    # (F21, COVERITY-887). Host must then be a name the certificate carries.
+    sslmode: "verify-full"
     user: ""
     # the existing k8s secret name with keys: `host`, `port`, `username`, `password`
     existingSecret: ""
@@ -117,7 +119,9 @@ global:
   #   - set only redis.<parameters> if you are not using scan-services
   redis:
     # Enable authentication for Redis. In case set to true, password secret also need to be provided
-    authEnabled: false
+    # On by default (F20, COVERITY-886; the vendor's was false). With the bundled Redis (onPrem.redis) and no
+    # passwordSecret, the chart makes the password, Secret <release>-redis-password, and gives it to both sides.
+    authEnabled: true
 
     # Secret containing CA cert to be used for Redis Communication in case TLS enabled
     # This secret must contain follwing key
@@ -137,7 +141,8 @@ global:
     secure: true
 
     # If Host name need to be verified for Redis communication in case TLS enabled
-    verifyHostName: false
+    # On by default (F20, COVERITY-886; the vendor's was false). Host must then be a name the certificate carries.
+    verifyHostName: true
 
   # set this value at global level if you want to pass the same configmap for both CNC and scan-services
   # - if want to use a different configmap for CNC and scan-services, then:
@@ -1374,6 +1379,13 @@ minioGateway:
         sendTimeout: ""
         # Disable response buffering for large file uploads/downloads
         proxyBuffering: ""
+
+# The bundled Redis (onPrem.redis) takes the password the chart makes (F20, COVERITY-886). Set redis.auth.enabled
+# false to run it without one, as the vendor's examples did, together with global.redis.authEnabled false.
+redis:
+  auth:
+    existingSecret: '{{ .Release.Name }}-redis-password'
+    existingSecretPasswordKey: password
 
 # This will be utilized for on-cluster configuration
 onPrem:

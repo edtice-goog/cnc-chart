@@ -19,20 +19,20 @@ global:
     host: ""
     password: ""
     port: 5432
-    sslmode: "verify-ca"
+    sslmode: "verify-full"
     user: ""
     existingSecret: ""
     sidecars: []
     jobSidecars: []
 
   redis:
-    authEnabled: false
+    authEnabled: true
     cacertSecret: ""
     host: ""
     passwordSecret: ""
     port: 6379
     secure: false
-    verifyHostName: false
+    verifyHostName: true
 
   trust-stores:
     configmapName: "connect-trust-stores"
@@ -631,6 +631,10 @@ scan-service:
     # the existing k8s secret name with keys: `host`, `port`, `username`, `password`
     existingSecret: ""
     createDatabase: true
+    # A Secret (keys `username`, `password`) for a login of its own for the migration Job (F22, COVERITY-887). It
+    # creates the database (createDatabase) and the schema, and then grants the service's own login only read and
+    # write on the tables, so that login needs no CREATEDB and owns nothing. Empty: one login for both, as the vendor's.
+    migrationSecret: ""
 
   # The k8s resource requests and limits
   resources:
@@ -828,6 +832,10 @@ storage-service:
     # the existing k8s secret name with keys: `host`, `port`, `username`, `password`
     existingSecret: ""
     createDatabase: true
+    # A Secret (keys `username`, `password`) for a login of its own for the migration Job (F22, COVERITY-887). It
+    # creates the database (createDatabase) and the schema, and then grants the service's own login only read and
+    # write on the tables, so that login needs no CREATEDB and owns nothing. Empty: one login for both, as the vendor's.
+    migrationSecret: ""
 
   # The k8s resource requests and limits
   resources:
