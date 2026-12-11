@@ -130,7 +130,10 @@ spec:
           - name: LDAP_BIND_DN
             value: {{ .Values.cim.ldap.bindDN }}
           - name: LDAP_BIND_PASSWORD
-            value: {{ .Values.cim.ldap.bindPassword }}
+            valueFrom:
+              secretKeyRef:
+                name: {{ .Values.cim.ldap.existingSecret | default (printf "%s-cim-setup-ldap" (include "cnc.fullname" .)) }}
+                key: password
           - name: LDAP_BASE_DN
             value: {{ .Values.cim.ldap.baseDN }}
           - name: LDAP_HOST_NAME

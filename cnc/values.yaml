@@ -858,14 +858,17 @@ cim:
   ldap:
     baseDN: ""
     bindDN: ""
+    # Prefer existingSecret: a value here stays in Helm's release history.
     bindPassword: ""
+    # An existing Secret holding the bind password under key 'password' (F13, COVERITY-883). Set, bindPassword is ignored.
+    existingSecret: ""
     displayName: ""
     hostName: ""
 
     updateConfig: false
 
     # Provide the name of an existing secret containing the cim.ldap.key value under key 'key'.
-    # If not set, a secret with the default key is created automatically.
+    # If not set, the chart keeps the key its Secret already holds, or makes a random one on a new install (F03).
     keySecret:
       existingSecret: ""
 
