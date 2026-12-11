@@ -581,6 +581,11 @@ cim:
     # this creates a sidecar container to provide TLS termination
     tlsSidecar:
 
+      # Run the sidecar as a native sidecar, an init container with restartPolicy Always (COVERITY-890): it starts
+      # before Connect and stops after it, so no request reaches Connect's pod without it. false: an ordinary
+      # container, as in the vendor's chart.
+      native: true
+
       # The image name to use
       image: "nginx"
 

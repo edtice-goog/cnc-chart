@@ -1,5 +1,8 @@
 {{- $_ :=  set . "serviceName" "cim" }}
 {{- $useTLS := or (index .Values "scan-services").enabled .Values.cim.cimweb.tlsSidecar.enabled }}
+{{- /* COVERITY-890: the TLS sidecar as a native sidecar (an init container with restartPolicy Always), so it is up
+     before Connect and stops after it. tlsSidecar.native false: an ordinary container, as the vendor had it. */}}
+{{- $nativeSidecar := ne (toString .Values.cim.cimweb.tlsSidecar.native) "false" }}
 {{- $v1Openshift := .Capabilities.APIVersions.Has "security.openshift.io/v1" }}
 {{- if .Values.cim.cimweb.enabled -}}
 {{- if gt (int .Values.cim.cimweb.replicas) 1 }}
@@ -64,37 +67,8 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       containers:
-        {{- if $useTLS }}
-        - name: tls-sidecar
-          image: {{ include "tlsSidecar.image.name" . }}
-          imagePullPolicy: {{ include "tlsSidecar.image.pullPolicy" . }}
-          {{- include "cnc.securityContext.container" (dict "containerName" "tlsSidecar" "Values" .Values.cim.cimweb "Capabilities" .Capabilities) | indent 10 }}
-          ports:
-            {{- include "tlsSidecar.common.ports" . | indent 12 }}
-          readinessProbe:
-            httpGet:
-              path: /tls-sidecar-ready
-              port: 8443
-              scheme: HTTPS
-            periodSeconds: 10
-            timeoutSeconds: 3
-          livenessProbe:
-            httpGet:
-              path: /tls-sidecar-ready
-              port: 8443
-              scheme: HTTPS
-            periodSeconds: 20
-            timeoutSeconds: 3
-            failureThreshold: 3
-          resources:
-            limits:
-              cpu: "0.1"
-              memory: 128Mi
-            requests:
-              cpu: "0.1"
-              memory: 128Mi
-          volumeMounts:
-            {{- include "tlsSidecar.common.volumeMounts" . | indent 12 }}
+        {{- if and $useTLS (not $nativeSidecar) }}
+        {{- include "cim.tlsSidecar.container" . | indent 8 }}
         {{- end }}
         - name: cim-webapp
           command: ["/coverity/cim.sh"]
@@ -192,6 +166,10 @@ spec:
       {{- if .Values.global.postgres.sidecars }}
       {{- include "common.tplvalues.render" ( dict "value" .Values.global.postgres.sidecars "context" $ ) | nindent 8 }}
       {{- end }}
+      {{- end }}
+      {{- if and $useTLS $nativeSidecar }}
+        {{- include "cim.tlsSidecar.container" . | indent 8 }}
+          restartPolicy: Always
       {{- end }}
       volumes:
         {{- if $useTLS }}

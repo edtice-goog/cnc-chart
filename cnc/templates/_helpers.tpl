@@ -727,3 +727,38 @@ timeouts:
         check_postgres_stable
         echo "PostgreSQL is ready and stable"
   {{- end -}}
+
+{{/* Connect's and commit-server's TLS sidecar (nginx). As an ordinary container or, with restartPolicy Always added
+     by the caller, a native sidecar (COVERITY-890). */}}
+{{- define "cim.tlsSidecar.container" }}
+- name: tls-sidecar
+  image: {{ include "tlsSidecar.image.name" . }}
+  imagePullPolicy: {{ include "tlsSidecar.image.pullPolicy" . }}
+  {{- include "cnc.securityContext.container" (dict "containerName" "tlsSidecar" "Values" .Values.cim.cimweb "Capabilities" .Capabilities) | indent 2 }}
+  ports:
+    {{- include "tlsSidecar.common.ports" . | indent 4 }}
+  readinessProbe:
+    httpGet:
+      path: /tls-sidecar-ready
+      port: 8443
+      scheme: HTTPS
+    periodSeconds: 10
+    timeoutSeconds: 3
+  livenessProbe:
+    httpGet:
+      path: /tls-sidecar-ready
+      port: 8443
+      scheme: HTTPS
+    periodSeconds: 20
+    timeoutSeconds: 3
+    failureThreshold: 3
+  resources:
+    limits:
+      cpu: "0.1"
+      memory: 128Mi
+    requests:
+      cpu: "0.1"
+      memory: 128Mi
+  volumeMounts:
+    {{- include "tlsSidecar.common.volumeMounts" . | indent 4 }}
+{{- end }}
