@@ -24,6 +24,8 @@
 #      Every POSTGRES_DATABASE is one of puppet's names (cim, cim-scan, cim-storage, and AI triage's
 #      triage-suggestion-service), and each of the first three is used: if a patch moved the keys puppet sets, its
 #      hosts would come up on the vendor's default names, which on an existing host are new, empty databases.
+#   7. secured and fixed only: every pod the render makes meets Pod Security "restricted" (tools/pss-check.py, with
+#      PyYAML), except the containers puppet's values add (a warning).
 # --draft turns 3 and a missing helm into warnings; a draft directory is never delivered.
 # --tgz uses a local copy of the vendor tgz instead of downloading it (it's still checked).
 set -euo pipefail
@@ -135,6 +137,23 @@ if command -v helm >/dev/null; then
   done
   echo "databases: $(tr '
 ' ' ' <<<"$dbs")"
+  # 7. secured and fixed: every pod meets Pod Security "restricted" (tools/pss-check.py, which needs PyYAML;
+  # PYTHONPATH may point at it). Containers that puppet's values add, not the chart, only warn.
+  if [ "$level" != basic ]; then
+    py=""; for c in python3 "py -3" python; do $c -c 'import yaml' 2>/dev/null && { py=$c; break; }; done
+    if [ -z "$py" ]; then
+      if [ $draft = 1 ]; then warn "no Python with PyYAML: Pod Security not checked"
+      else rm -rf "$dir"; die "no Python with PyYAML (set PYTHONPATH): can't check Pod Security restricted"; fi
+    else
+      pss=$($py "$repo/tools/pss-check.py" "$work/rendered.yaml" | tr -d '')
+      echo "pod security: $(head -1 <<<"$pss")"
+      fromvalues=$(tail -n +2 <<<"$pss" | grep -E ' (init:)?(minio-lifecycle|analysis-kits): ' || true)
+      [ -z "$fromvalues" ] || warn "puppet's own containers aren't restricted: $(cut -d: -f1-2 <<<"$fromvalues" | sort -u | tr '
+' ' ')"
+      chart=$(tail -n +2 <<<"$pss" | grep -vE ' (init:)?(minio-lifecycle|analysis-kits): ' || true)
+      [ -z "$chart" ] || { echo "$chart" >&2; rm -rf "$dir"; die "pods that don't meet Pod Security restricted"; }
+    fi
+  fi
 elif [ $draft = 1 ]; then warn "no helm: images not listed"
 else rm -rf "$dir"; die "no helm: can't check helm template"; fi
 
