@@ -35,6 +35,7 @@ On top of basic's. A changed default keeps its key: set the vendor's value to ge
 | Change | Vendor defect |
 |---|---|
 | **The commit server's Ingress only when an Ingress is asked for.** With more than one Connect replica or pgpool on, the chart made a commit-server Ingress even with `cim.ingress.enabled` and `global.ingress.enabled` false. It now follows the same switch as Connect's own Ingress. | COVERITY-878 |
+| **No database tool pods unless asked for.** `cnc-db-admin.enabled` and `cim.cimtools.enabled` were true, so a Deployment and a StatefulSet holding the database credentials sat in every install at 0 replicas, a scale away from running. Both now default to false. The setup and password Jobs still use the cim-tools image. A PersistentVolumeClaim the StatefulSet made stays. | COVERITY-884 |
 
 ## Patch directories
 
