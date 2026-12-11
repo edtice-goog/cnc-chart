@@ -132,6 +132,16 @@ srm:
 # Default: "CNC"
 mode: "CNC"
 
+# The impersonation token: Connect's client secret for the scan service, with which it mints a token for any user
+# (F24, COVERITY-888). Connect and the scan service read it when they start.
+impersonationToken:
+  # A Secret you manage, key "token", in place of the generated one. Restart Connect and the scan service after you
+  # change it. Use this when the chart is applied with `helm template`: the generated one needs `helm install/upgrade`.
+  existingSecret: ""
+  # Change this (any text, a date for example) to make a new token at the next helm upgrade. Connect and the scan
+  # service restart with it. Left alone, an upgrade keeps the token.
+  rotation: ""
+
 # configuration of scan-services ingress. If the tls sidecar nginx reverse proxy is enabled, this
 #   will forward to https/8443; otherwise it will forward to http/8080
 ingress:

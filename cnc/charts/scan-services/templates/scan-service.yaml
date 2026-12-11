@@ -264,6 +264,9 @@ spec:
         {{- if not (dig "certificates" "mode" "" (.Values.global | default dict)) }}
         checksum/connect-config: {{ include "scan-services.connectConfig.resourceVersion" . | sha256sum }}
         {{- end }}
+        {{- with (.Values.impersonationToken | default dict).rotation }}
+        cnc.coverity.com/impersonation-rotation: {{ . | toString | quote }}
+        {{- end }}
         {{- if (index .Values .serviceName).observability.exposeMetrics }}
         prometheus.io/port: "9090"
         prometheus.io/scrape: "true"
@@ -336,7 +339,7 @@ spec:
           - name: CNC_IMPERSONATIONSECRET
             valueFrom:
               secretKeyRef:
-                name: {{ include "scan-services.fullname" . }}-impersonation-token
+                name: {{ include "scan-services.impersonationSecretName" . }}
                 key: "token"
         {{- end }}
           - name: LOGLEVEL

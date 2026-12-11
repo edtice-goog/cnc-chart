@@ -258,23 +258,33 @@ true
 it will generate a secret with random string.
 */}}
 {{- define "scan-services.scanimpersonation.secret" }}
-{{- $secretName := include "scan-services.fullname" . -}}
-{{- $tokenSecretName := printf "%s-impersonation-token" $secretName -}}
-{{- $existingSecret := lookup "v1" "Secret" .Release.Namespace $tokenSecretName | default "" -}}
-{{- $existingSecretStr := toString $existingSecret -}}
-{{- if eq $existingSecretStr "" -}}
+{{- /* F24 (COVERITY-888): 48 characters, not 16; a new one when impersonationToken.rotation changes; none when
+     impersonationToken.existingSecret names the installer's own. An upgrade with the same rotation keeps the token. */}}
+{{- $tok := .Values.impersonationToken | default dict -}}
+{{- if not $tok.existingSecret -}}
+{{- $tokenSecretName := printf "%s-impersonation-token" (include "scan-services.fullname" .) -}}
+{{- $old := lookup "v1" "Secret" .Release.Namespace $tokenSecretName -}}
+{{- $rotation := toString ($tok.rotation | default "") -}}
+{{- if or (not $old) (ne $rotation (dig "metadata" "annotations" "cnc.coverity.com/rotation" "" $old)) -}}
 apiVersion: v1
 kind: Secret
 metadata:
-  name: {{ include "scan-services.fullname" . }}-impersonation-token
+  name: {{ $tokenSecretName }}
   namespace: {{ .Release.Namespace }}
   annotations:
     helm.sh/hook-weight: "-9"
     helm.sh/hook:  pre-upgrade, pre-install
+    cnc.coverity.com/rotation: {{ $rotation | quote }}
 type: Opaque
 stringData:
-  token:  "{{- randAlphaNum 16 | nospace -}}"
+  token: {{ randAlphaNum 48 | quote }}
 {{- end }}
+{{- end }}
+{{- end }}
+
+{{/* The impersonation token's Secret name, for Connect and the scan service (F24). */}}
+{{- define "scan-services.impersonationSecretName" -}}
+{{- (.Values.impersonationToken | default dict).existingSecret | default (printf "%s-impersonation-token" (include "scan-services.fullname" .)) -}}
 {{- end }}
 
 {{- define "generateTLShosts" -}}

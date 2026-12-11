@@ -279,6 +279,11 @@ prometheus.io/port: "8089"
 prometheus.io/scrape: "true"
 prometheus.io/path: {{ printf "/%smetrics" (include "cim.contextPath" .) | quote }}
 {{- end }}
+{{- if (index .Values "scan-services").enabled }}
+{{- with dig "impersonationToken" "rotation" "" (index .Values "scan-services") }}
+cnc.coverity.com/impersonation-rotation: {{ . | toString | quote }}
+{{- end }}
+{{- end }}
 {{- with .Values.cim.cimweb.podAnnotations }}
   {{- toYaml . | nindent 0 }}
 {{- end }}
@@ -316,7 +321,7 @@ prometheus.io/path: {{ printf "/%smetrics" (include "cim.contextPath" .) | quote
 - name: IMPERSONATION_SECRET
   valueFrom:
     secretKeyRef:
-      name: {{ include "cnc.fullname" . }}-impersonation-token
+      name: {{ dig "impersonationToken" "existingSecret" "" (index .Values "scan-services") | default (printf "%s-impersonation-token" (include "cnc.fullname" .)) }}
       key: "token"
 {{- end }}
 {{- if .Values.cim.cimweb.keystore.enabled }}
