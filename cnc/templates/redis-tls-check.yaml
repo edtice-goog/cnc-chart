@@ -1,0 +1,27 @@
+{{- /* F20 (COVERITY-886): TLS on the bundled Redis (onPrem.redis with redis.tls.enabled) works with the cache service
+     only with the settings below (found in DevOps' cluster test); stop the install with the exact value otherwise.
+     Renders nothing. */}}
+{{- $sub := index .Values "scan-services" | default dict }}
+{{- $cache := index $sub "cache-service" | default dict }}
+{{- $tls := dig "tls" dict (.Values.redis | default dict) }}
+{{- if and $sub.enabled $cache.enabled .Values.onPrem.redis $tls.enabled }}
+{{- $cr := $cache.redis | default dict }}
+{{- $g := .Values.global.redis }}
+{{- $secure := ternary $cr.secure $g.secure (kindIs "bool" $cr.secure) }}
+{{- $verify := ternary $cr.verifyHostName $g.verifyHostName (kindIs "bool" $cr.verifyHostName) }}
+{{- $redisName := .Values.redis.fullnameOverride | default (printf "%s-redis" .Release.Name) }}
+{{- $caSecret := $tls.existingSecret | default (printf "%s-crt" $redisName) }}
+{{- $host := $cr.host | default $g.host }}
+{{- if not $secure }}
+{{- fail "redis.tls.enabled is on: set global.redis.secure: true, or the cache service talks plain TCP to a TLS port" }}
+{{- end }}
+{{- if $tls.authClients }}
+{{- fail "redis.tls.authClients is true, but the cache service has no client certificate: set redis.tls.authClients: false" }}
+{{- end }}
+{{- if not ($cr.cacertSecret | default $g.cacertSecret) }}
+{{- fail (printf "redis.tls.enabled is on: set global.redis.cacertSecret: %s (the Secret holding Redis's ca.crt), or the cache service can't verify Redis" $caSecret) }}
+{{- end }}
+{{- if and $verify (not (contains "." $host)) }}
+{{- fail (printf "Redis hostname verification needs the name in Bitnami's certificate: set global.redis.host (and scan-services.cache-service.redis.host, if set) to %s-master.%s.svc.cluster.local" $redisName .Release.Namespace) }}
+{{- end }}
+{{- end }}
