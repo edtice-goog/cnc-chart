@@ -1420,6 +1420,19 @@ redis:
   auth:
     existingSecret: '{{ .Release.Name }}-redis-password'
     existingSecretPasswordKey: password
+  # F08 (COVERITY-880): the Bitnami chart's NetworkPolicy let any pod in the cluster reach 6379. Only the cache service
+  # uses Redis, so only it (and Redis's own pods) may. allowExternal true gives the vendor's policy back. Under a mesh
+  # the HBONE (15008) companion policy is the installer's.
+  networkPolicy:
+    allowExternal: false
+    extraIngress:
+      - ports:
+          - port: 6379
+        from:
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/instance: '{{ .Release.Name }}'
+                app.kubernetes.io/name: cache-service
 
 # NetworkPolicies for Connect, the scan services, pgpool and the triage service (F08, COVERITY-880): each takes traffic
 # only on its own ports and from the pods that use it. Ingress only; the bundled Bitnami charts keep their own.
@@ -1665,5 +1678,11 @@ onPrem:
 # The bundled MinIO (onPrem.minio). Its Prometheus metrics need a token (F29, COVERITY-889); the subchart's default,
 # public, served them to anyone who could reach MinIO. A scraper gets one with `mc admin prometheus generate`.
 minio:
+  # F08 (COVERITY-880): the console's NetworkPolicy let any pod reach it; nothing in the cluster uses it (reach it with
+  # kubectl port-forward). allowExternal true gives the vendor's back. MinIO's own 9000 stays open to any source: it's
+  # the presigned-upload endpoint behind the Ingress or Gateway, whose namespace the chart doesn't know.
+  console:
+    networkPolicy:
+      allowExternal: false
   metrics:
     prometheusAuthType: jwt
