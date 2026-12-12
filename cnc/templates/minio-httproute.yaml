@@ -2,6 +2,15 @@
 {{- $gatewayNamespace := .Values.minioGateway.gateway.namespace | default .Release.Namespace }}
 {{- $gatewayName := .Values.minioGateway.gateway.name | default (printf "%s-cim-gateway" .Release.Name) }}
 {{- $backendPort := .Values.minioGateway.gateway.backendPort | default 9000 }}
+{{- /* F19 (COVERITY-885): the vendor's route took every MinIO path, S3 and admin, on the http listener too. With the
+     upload bucket known, only that bucket's path; with an HTTPS listener, only that one. bucketOnly false and
+     httpListener true give the vendor's route back. */}}
+{{- $gw := .Values.minioGateway.gateway }}
+{{- $bucket := dig "storage-service" "minio" "bucket" "" (index .Values "scan-services") }}
+{{- $bucketOnly := and $bucket (ne (toString $gw.bucketOnly) "false") }}
+{{- $httpsOn := dig "gateway" "listeners" "https" "enabled" false .Values.cim }}
+{{- $useHttp := or $gw.sectionName (not $httpsOn) (eq (toString $gw.httpListener) "true") }}
+{{- $prefix := $gw.path | default "/upload" }}
 
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -13,6 +22,7 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   parentRefs:
+  {{- if $useHttp }}
   - name: {{ $gatewayName }}
     namespace: {{ $gatewayNamespace }}
     {{- if .Values.minioGateway.gateway.sectionName }}
@@ -20,9 +30,12 @@ spec:
     {{- else }}
     sectionName: http
     {{- end }}
+  {{- end }}
+  {{- if $httpsOn }}
   - name: {{ $gatewayName }}
     namespace: {{ $gatewayNamespace }}
     sectionName: https
+  {{- end }}
   {{- if or .Values.minioGateway.gateway.hostnames .Values.global.gateway.hostnames }}
   hostnames:
     {{- range .Values.minioGateway.gateway.hostnames | default .Values.global.gateway.hostnames }}
@@ -32,14 +45,19 @@ spec:
   rules:
   - matches:
     - path:
+        {{- if $bucketOnly }}
+        type: PathPrefix
+        value: {{ printf "%s/%s" (trimSuffix "/" $prefix) $bucket }}
+        {{- else }}
         type: {{ .Values.minioGateway.gateway.pathType | default "PathPrefix" }}
-        value: {{ .Values.minioGateway.gateway.path | default "/upload" }}
+        value: {{ $prefix }}
+        {{- end }}
     filters:
     - type: URLRewrite
       urlRewrite:
         path:
           type: ReplacePrefixMatch
-          replacePrefixMatch: /
+          replacePrefixMatch: {{ if $bucketOnly }}{{ printf "/%s" $bucket }}{{ else }}/{{ end }}
     {{- if and .Values.minioGateway.gateway.policies .Values.minioGateway.gateway.policies.snippetsFilter .Values.minioGateway.gateway.policies.snippetsFilter.enabled }}
     - type: ExtensionRef
       extensionRef:

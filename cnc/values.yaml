@@ -1320,6 +1320,14 @@ minioGateway:
     # MinIO upload path
     path: "/upload"
 
+    # Only the upload bucket's path (<path>/<scan-services.storage-service.minio.bucket>/...), not MinIO's whole S3 and
+    # admin API (F19, COVERITY-885). false: every path, as in the vendor's chart.
+    bucketOnly: true
+
+    # With the Gateway's HTTPS listener on, the route attaches only to it (F19). true: to the http listener too, as in
+    # the vendor's chart.
+    httpListener: false
+
     # Path matching type
     pathType: "PathPrefix"
 
