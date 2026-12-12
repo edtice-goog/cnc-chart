@@ -52,6 +52,8 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: cim-setup
+        # the NetworkPolicies' "this release" peer (F08)
+        app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
       automountServiceAccountToken: {{ (index .Values.cim "setupJob").automountServiceAccountToken }}
       serviceAccountName: {{ include "cnc.fullname" $ }}-cim-setup

@@ -156,7 +156,8 @@ spec:
   podSelector:
     matchLabels:
       app.kubernetes.io/instance: {{ $rel }}
-      app.kubernetes.io/name: vault
+      # the Vault chart is aliased triage-vault, which becomes its chart name and so its pods' name label
+      app.kubernetes.io/name: triage-vault
   policyTypes: [Ingress]
   ingress:
     {{- include "cnc.networkPolicy.rule" (dict "from" (list (dict "podSelector" (dict "matchLabels" (dict "app.kubernetes.io/instance" $rel "app.kubernetes.io/name" "triage-suggestion-service")))) "ports" (list 8200) "mesh" $mesh) | indent 4 }}
