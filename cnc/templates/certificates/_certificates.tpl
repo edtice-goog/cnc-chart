@@ -57,14 +57,17 @@ again, finds its own names and recreates nothing (it does recreate a Secret whos
 {{- define "cnc.certificates.list" -}}
 {{- $f := include "cnc.fullname" . -}}
 {{- $ns := .Release.Namespace -}}
+{{- /* F11 (COVERITY-882): global.certificates.scanServiceCA false makes scan-service a plain leaf and has the CA sign
+     admin, so scan-service's key can't mint client certificates */ -}}
+{{- $scanCA := ne (toString (dig "certificates" "scanServiceCA" true .Values.global)) "false" -}}
 {{ $f }}-ca-x509|CNC Certificate Authority|self|ca|server,client|ca,CNC Certificate Authority
 {{ $f }}-cache-service-x509|cache-service|{{ $f }}-ca-x509|leaf|server,client|{{ $f }}-cache-service,{{ $f }}-cache-service.{{ $ns }}.svc.cluster.local,cache-service
 {{ $f }}-storage-service-x509|storage-service|{{ $f }}-ca-x509|leaf|server,client|{{ $f }}-storage-service,{{ $f }}-storage-service.{{ $ns }}.svc.cluster.local,storage-service
 {{ $f }}-storage-proxy-service-x509|storage-proxy-service|{{ $f }}-ca-x509|leaf|server,client|{{ $f }}-storage-proxy-service,{{ $f }}-storage-proxy-service.{{ $ns }}.svc.cluster.local,storage-proxy-service
 {{ $f }}-cim-x509|cim|{{ $f }}-ca-x509|leaf|server,client|{{ $f }}-cim,{{ $f }}-cim.{{ $ns }}.svc.cluster.local,cim
 {{ $f }}-cs-x509|cim|{{ $f }}-ca-x509|leaf|server,client|{{ $f }}-commit-server,{{ $f }}-commit-server.{{ $ns }}.svc.cluster.local,cim
-{{ $f }}-scan-service-x509|scan-service|{{ $f }}-ca-x509|subca|server,client|{{ $f }}-scan-service,{{ $f }}-scan-service.{{ $ns }}.svc.cluster.local,scan-service
-{{ $f }}-admin-x509|admin|{{ $f }}-scan-service-x509|leaf|server,client|admin
+{{ $f }}-scan-service-x509|scan-service|{{ $f }}-ca-x509|{{ ternary "subca" "leaf" $scanCA }}|server,client|{{ $f }}-scan-service,{{ $f }}-scan-service.{{ $ns }}.svc.cluster.local,scan-service
+{{ $f }}-admin-x509|admin|{{ ternary (printf "%s-scan-service-x509" $f) (printf "%s-ca-x509" $f) $scanCA }}|leaf|server,client|admin
 {{- end }}
 
 {{/*

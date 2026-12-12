@@ -268,6 +268,12 @@ global:
     # reports how long each certificate has left: in its log, and in the ConfigMap <release>-certificates-status.
     mode: builtIn
 
+    # The vendor's scan-service certificate is a CA, and it signs the admin client certificate, so whoever has
+    # scan-service's key can mint client certificates (COVERITY-882). false: scan-service gets a plain certificate and
+    # the CA signs admin; both are re-issued and their services restarted. Left true until a scan has been shown to
+    # work with false (the scan service may sign certificates for its analysis Jobs).
+    scanServiceCA: true
+
     # Lifetime of the service certificates (all but the CA), and how long before their end they are renewed.
     # Go durations: 8760h is a year, 720h 30 days. cert-manager needs a duration of at least 1h.
     duration: 8760h
