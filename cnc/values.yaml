@@ -1397,6 +1397,20 @@ redis:
     existingSecret: '{{ .Release.Name }}-redis-password'
     existingSecretPasswordKey: password
 
+# NetworkPolicies for Connect, the scan services, pgpool and the triage service (F08, COVERITY-880): each takes traffic
+# only on its own ports and from the pods that use it. Ingress only; the bundled Bitnami charts keep their own.
+# false: none, as in the vendor's chart.
+networkPolicy:
+  enabled: true
+  # Who may reach Connect's entry port (8443, or 8080 without the sidecar or with the Gateway): NetworkPolicy peers,
+  # for example the ingress controller's namespace. Empty: any source, as the Ingress needs when nothing is known.
+  entryFrom: []
+  # Who may scrape the metrics ports (Connect 8089, scan services 9090, cache 8081, triage 9090): NetworkPolicy peers,
+  # for example the Prometheus namespace. Empty: no one.
+  metricsFrom: []
+  # true under Istio ambient (or sidecars): every rule also allows HBONE (15008), and kubelet probes from 169.254.7.127.
+  mesh: false
+
 # This will be utilized for on-cluster configuration
 onPrem:
   # whether to enable the on-cluster Redis

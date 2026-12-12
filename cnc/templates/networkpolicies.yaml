@@ -1,0 +1,146 @@
+{{- /* F08 (COVERITY-880): NetworkPolicies for Connect, the scan services, pgpool and the triage service. Ingress only:
+     each selected pod takes traffic only on the ports and from the peers below. Egress isn't limited (the databases,
+     object store and LLM endpoints are the installer's). The bundled Bitnami charts (PostgreSQL, Redis, MinIO,
+     RabbitMQ) and Vault keep their own policies.
+     Peers: "release" is every pod of this release in its namespace; "jobs" the analysis Jobs' pods
+     (scanfarm.coverity.com/type=scanfarm-job), in scan-service.jobNamespace when set; "entry" networkPolicy.entryFrom,
+     empty for any source; "metrics" networkPolicy.metricsFrom, empty for none.
+     networkPolicy.mesh: under Istio ambient (or sidecars) a meshed peer arrives on HBONE, 15008, and kubelet probes
+     from 169.254.7.127; each rule then allows 15008 too, and the probe address on every port. Port-level limits between
+     meshed pods then need Istio AuthorizationPolicies. */}}
+{{- define "cnc.networkPolicy.rule" }}
+{{- /* (dict "from" peers-or-nil "ports" ints "mesh" bool): one ingress rule; from nil means any source */}}
+- ports:
+  {{- range .ports }}
+  - protocol: TCP
+    port: {{ . }}
+  {{- end }}
+  {{- if .mesh }}
+  - protocol: TCP
+    port: 15008
+  {{- end }}
+  {{- if .from }}
+  from:
+    {{- toYaml .from | nindent 4 }}
+  {{- end }}
+{{- end }}
+{{- define "cnc.networkPolicy.probes" }}
+{{- if .mesh }}
+- from:
+  - ipBlock:
+      cidr: 169.254.7.127/32
+{{- end }}
+{{- end }}
+
+{{- $np := .Values.networkPolicy | default dict }}
+{{- if $np.enabled }}
+{{- $f := include "cnc.fullname" . }}
+{{- $rel := .Release.Name }}
+{{- $sub := index .Values "scan-services" | default dict }}
+{{- $jobNs := dig "scan-service" "jobNamespace" "" $sub }}
+{{- $mesh := $np.mesh }}
+{{- $release := list (dict "podSelector" (dict "matchLabels" (dict "app.kubernetes.io/instance" $rel))) }}
+{{- $jobPeer := dict "podSelector" (dict "matchLabels" (dict "scanfarm.coverity.com/type" "scanfarm-job")) }}
+{{- if $jobNs }}
+{{- $_ := set $jobPeer "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" $jobNs)) }}
+{{- end }}
+{{- $inside := append $release $jobPeer }}
+{{- $metrics := $np.metricsFrom | default list }}
+{{- $entry := $np.entryFrom | default list }}
+{{- $plain := eq (include "cim.service.plainPort" .) "true" }}
+{{- $useTLS := eq (include "cim.useTLS" .) "true" }}
+
+{{- /* Connect and commit-server: entry on 8443 (and 8080 where a Gateway or Route still uses it, or without the
+     sidecar), JGroups between their own pods, metrics. */}}
+{{- $entryPorts := list }}
+{{- if $useTLS }}{{ $entryPorts = append $entryPorts 8443 }}{{ end }}
+{{- if or $plain (not $useTLS) }}{{ $entryPorts = append $entryPorts 8080 }}{{ end }}
+{{- if .Values.cim.cimweb.exposeCommitPort }}{{ $entryPorts = append $entryPorts (int .Values.cim.cimweb.commitPort) }}{{ end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $f }}-cim
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "chart.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $rel }}
+      app.kubernetes.io/component: cim
+  policyTypes: [Ingress]
+  ingress:
+    {{- include "cnc.networkPolicy.rule" (dict "from" (ternary (concat $entry $inside) nil (gt (len $entry) 0)) "ports" $entryPorts "mesh" $mesh) | indent 4 }}
+    {{- include "cnc.networkPolicy.rule" (dict "from" (list (dict "podSelector" (dict "matchLabels" (dict "app.kubernetes.io/instance" $rel "app.kubernetes.io/component" "cim")))) "ports" (list 7800) "mesh" $mesh) | indent 4 }}
+    {{- if $metrics }}
+    {{- include "cnc.networkPolicy.rule" (dict "from" $metrics "ports" (list 8089) "mesh" $mesh) | indent 4 }}
+    {{- end }}
+    {{- include "cnc.networkPolicy.probes" (dict "mesh" $mesh) | indent 4 }}
+{{- if and $sub.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $f }}-scan-services
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "chart.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $rel }}
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [scan-service, storage-service, cache-service]
+  policyTypes: [Ingress]
+  ingress:
+    {{- include "cnc.networkPolicy.rule" (dict "from" $inside "ports" (list 9998 9999 8443) "mesh" $mesh) | indent 4 }}
+    {{- if $metrics }}
+    {{- include "cnc.networkPolicy.rule" (dict "from" $metrics "ports" (list 9090 8081) "mesh" $mesh) | indent 4 }}
+    {{- end }}
+    {{- include "cnc.networkPolicy.probes" (dict "mesh" $mesh) | indent 4 }}
+{{- end }}
+{{- if .Values.cim.pgpool.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $f }}-pgpool
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "chart.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $rel }}
+      app.kubernetes.io/name: pgpool
+  policyTypes: [Ingress]
+  ingress:
+    {{- include "cnc.networkPolicy.rule" (dict "from" $release "ports" (list 9999) "mesh" $mesh) | indent 4 }}
+    {{- include "cnc.networkPolicy.probes" (dict "mesh" $mesh) | indent 4 }}
+{{- end }}
+{{- if index .Values "triage-suggestion-service" "enabled" }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $f }}-triage
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "chart.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $rel }}
+      app.kubernetes.io/name: triage-suggestion-service
+  policyTypes: [Ingress]
+  ingress:
+    {{- include "cnc.networkPolicy.rule" (dict "from" $release "ports" (list 8080) "mesh" $mesh) | indent 4 }}
+    {{- if $metrics }}
+    {{- include "cnc.networkPolicy.rule" (dict "from" $metrics "ports" (list 9090) "mesh" $mesh) | indent 4 }}
+    {{- end }}
+    {{- include "cnc.networkPolicy.probes" (dict "mesh" $mesh) | indent 4 }}
+{{- end }}
+{{- end }}
