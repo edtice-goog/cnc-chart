@@ -52,9 +52,9 @@ spec:
         {{- $registry := .Values.deployment.imageRegistry | default .Values.global.imageRegistry }}
         {{- $tagSuffix := .Values.global.imageTagSuffix | default "" }}
         {{- if $registry }}
-        image: "{{ $registry }}/{{ .Values.deployment.image }}:{{ .Values.deployment.version | default .Chart.AppVersion }}{{ $tagSuffix }}"
+        image: {{ include "cnc.image.digest" (list (printf "\"%s/%s:%s%s\"" $registry .Values.deployment.image (.Values.deployment.version | default .Chart.AppVersion) $tagSuffix) .Values.global) }}
         {{- else }}
-        image: "{{ .Values.deployment.image }}:{{ .Values.deployment.version | default .Chart.AppVersion }}{{ $tagSuffix }}"
+        image: {{ include "cnc.image.digest" (list (printf "\"%s:%s%s\"" .Values.deployment.image (.Values.deployment.version | default .Chart.AppVersion) $tagSuffix) .Values.global) }}
         {{- end }}
         imagePullPolicy: {{ .Values.global.imagePullPolicy | default "IfNotPresent" }}
         {{- include "triage-suggestion-service.containerSecurityContext" . | nindent 8 }}

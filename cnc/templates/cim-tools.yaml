@@ -48,7 +48,7 @@ spec:
       {{- end }}
       containers:
         - name: cim-tools-sleep
-          image: {{ printf "%s/%s:%s%s" (required "A valid image registry entry is required." (.Values.cim.cimtools.registry | default .Values.imageRegistry | default .Values.global.imageRegistry )) (required "A valid image name (.Values.cim.cimtools.image) entry is required." .Values.cim.cimtools.image) (.Values.cim.cimtools.version | default .Values.imageVersion | default .Values.global.imageVersion) (.Values.imageTagSuffix| default .Values.global.imageTagSuffix) | quote }}
+          image: {{ include "cnc.image.digest" (list (printf "%s/%s:%s%s" (required "A valid image registry entry is required." (.Values.cim.cimtools.registry | default .Values.imageRegistry | default .Values.global.imageRegistry )) (required "A valid image name (.Values.cim.cimtools.image) entry is required." .Values.cim.cimtools.image) (.Values.cim.cimtools.version | default .Values.imageVersion | default .Values.global.imageVersion) (.Values.imageTagSuffix| default .Values.global.imageTagSuffix) | quote) .Values.global) }}
           imagePullPolicy: {{ .Values.imagePullPolicy | default .Values.global.imagePullPolicy }}
           {{- include "cnc.securityContext.container" (dict "containerName" "cimtools" "Values" .Values.cim "Capabilities" .Capabilities) | indent 10 }}
           command: ["/bin/sleep", "infinity"]

@@ -73,7 +73,7 @@ spec:
       {{- end }}
       containers:
       - name: {{ .serviceName }}
-        image: {{ printf "%s/%s:%s" (required "A valid image registry entry is required." ( .Values.cim.pgpool.registry | default .Values.imageRegistry | default .Values.global.imageRegistry )) (required "A valid image name (.Values.cim.pgpool.image) entry is required." .Values.cim.pgpool.image) (.Values.cim.pgpool.version) | quote }}
+        image: {{ include "cnc.image.digest" (list (printf "%s/%s:%s" (required "A valid image registry entry is required." ( .Values.cim.pgpool.registry | default .Values.imageRegistry | default .Values.global.imageRegistry )) (required "A valid image name (.Values.cim.pgpool.image) entry is required." .Values.cim.pgpool.image) (.Values.cim.pgpool.version) | quote) .Values.global) }}
         imagePullPolicy: {{ .Values.imagePullPolicy | default .Values.global.imagePullPolicy }}
         {{- include "cnc.securityContext.container" (dict "containerName" .serviceName "Values" .Values.cim "Capabilities" .Capabilities) | indent 8 }}
         ports:

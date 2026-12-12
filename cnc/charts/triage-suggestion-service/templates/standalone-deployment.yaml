@@ -50,9 +50,9 @@ spec:
       - name: standalone
         {{- $registry := .Values.standaloneDeployment.imageRegistry | default .Values.global.imageRegistry }}
         {{- if $registry }}
-        image: "{{ $registry }}/{{ .Values.standaloneDeployment.image }}:{{ .Values.standaloneDeployment.version | default .Chart.AppVersion }}"
+        image: {{ include "cnc.image.digest" (list (printf "\"%s/%s:%s%s\"" $registry .Values.standaloneDeployment.image (.Values.standaloneDeployment.version | default .Chart.AppVersion) "") .Values.global) }}
         {{- else }}
-        image: "{{ .Values.standaloneDeployment.image }}:{{ .Values.standaloneDeployment.version | default .Chart.AppVersion }}"
+        image: {{ include "cnc.image.digest" (list (printf "\"%s:%s%s\"" .Values.standaloneDeployment.image (.Values.standaloneDeployment.version | default .Chart.AppVersion) "") .Values.global) }}
         {{- end }}
         imagePullPolicy: {{ .Values.global.imagePullPolicy | default "IfNotPresent" }}
         {{- include "triage-suggestion-service.containerSecurityContext" . | nindent 8 }}

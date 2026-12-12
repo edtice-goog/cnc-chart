@@ -238,8 +238,29 @@ true
 
 {{/* Common TlsSidecar Parameters */}}
 
+{{- /*
+F17 (CNC-4686): (list ref global) -> ref, with "@<digest>" added when global.imageDigests has a digest for its name
+(the reference without its registry and tag, e.g. cim-web, scan-service, library/nginx). Quoted if ref was. A ref that
+already has a digest is left as it is.
+*/ -}}
+{{- define "cnc.image.digest" -}}
+{{- $raw := trim (index . 0) -}}
+{{- $quoted := hasPrefix "\"" $raw -}}
+{{- $ref := trimAll "\"" $raw -}}
+{{- $digests := (index . 1).imageDigests | default dict -}}
+{{- $parts := splitList "/" $ref -}}
+{{- if and (gt (len $parts) 1) (regexMatch "[.:]|^localhost$" (first $parts)) }}{{ $parts = rest $parts }}{{ end -}}
+{{- $name := regexReplaceAll ":[^:]*$" (join "/" $parts) "" -}}
+{{- $d := get $digests $name -}}
+{{- if and $d (not (contains "@" $ref)) -}}
+{{- if not (regexMatch "^sha256:[0-9a-f]{64}$" $d) }}{{ fail (printf "global.imageDigests.%s: %q isn't sha256:<64 hex>" $name $d) }}{{ end -}}
+{{- $ref = printf "%s@%s" $ref $d -}}
+{{- end -}}
+{{- if $quoted }}{{ $ref | quote }}{{ else }}{{ $ref }}{{ end -}}
+{{- end -}}
+
 {{- define "tlsSidecar.image.name" -}}
-    {{ printf "%s/%s:%s" (required "A valid image registry entry is required." (.Values.cim.cimweb.tlsSidecar.registry | default .Values.imageRegistry | default .Values.global.imageRegistry )) (required "A valid image name (.Values.cim.cimweb.tlsSidecar.image) entry is required." .Values.cim.cimweb.tlsSidecar.image ) .Values.cim.cimweb.tlsSidecar.version }}
+    {{ include "cnc.image.digest" (list (printf "%s/%s:%s" (required "A valid image registry entry is required." (.Values.cim.cimweb.tlsSidecar.registry | default .Values.imageRegistry | default .Values.global.imageRegistry )) (required "A valid image name (.Values.cim.cimweb.tlsSidecar.image) entry is required." .Values.cim.cimweb.tlsSidecar.image ) .Values.cim.cimweb.tlsSidecar.version) .Values.global) }}
 {{- end }}
 
 {{- define "tlsSidecar.image.pullPolicy" -}}
@@ -290,7 +311,7 @@ cnc.coverity.com/impersonation-rotation: {{ . | toString | quote }}
 {{- end }}
 
 {{- define "cimweb.image.name" -}}
-    {{ printf "%s/%s:%s%s" (required "A valid image registry entry is required." (.Values.cim.cimweb.registry | default .Values.imageRegistry | default .Values.global.imageRegistry )) (required "A valid image name (.Values.cim.cimweb.image) entry is required." .Values.cim.cimweb.image ) (.Values.cim.cimweb.version | default .Values.imageVersion | default .Values.global.imageVersion ) (.Values.imageTagSuffix | default .Values.global.imageTagSuffix) | quote }}
+    {{ include "cnc.image.digest" (list (printf "%s/%s:%s%s" (required "A valid image registry entry is required." (.Values.cim.cimweb.registry | default .Values.imageRegistry | default .Values.global.imageRegistry )) (required "A valid image name (.Values.cim.cimweb.image) entry is required." .Values.cim.cimweb.image ) (.Values.cim.cimweb.version | default .Values.imageVersion | default .Values.global.imageVersion ) (.Values.imageTagSuffix | default .Values.global.imageTagSuffix) | quote) .Values.global) }}
 {{- end }}
 
 {{- define "cimweb.common.environment" }}
@@ -393,7 +414,7 @@ cnc.coverity.com/impersonation-rotation: {{ . | toString | quote }}
 {{- end }}
 
 {{- define "cimdownloads.image.name" -}}
-    {{ printf "%s/%s:%s%s" (required "A valid image registry entry is required." (.Values.cim.cimdownloads.registry | default .Values.imageRegistry | default .Values.global.imageRegistry)) (required "A valid image name (.Values.cim.cimdownloads.image) entry is required." .Values.cim.cimdownloads.image) (.Values.cim.cimdownloads.version| default .Values.imageVersion | default .Values.global.imageVersion ) (.Values.imageTagSuffix | default .Values.global.imageTagSuffix) | quote }}
+    {{ include "cnc.image.digest" (list (printf "%s/%s:%s%s" (required "A valid image registry entry is required." (.Values.cim.cimdownloads.registry | default .Values.imageRegistry | default .Values.global.imageRegistry)) (required "A valid image name (.Values.cim.cimdownloads.image) entry is required." .Values.cim.cimdownloads.image) (.Values.cim.cimdownloads.version| default .Values.imageVersion | default .Values.global.imageVersion ) (.Values.imageTagSuffix | default .Values.global.imageTagSuffix) | quote) .Values.global) }}
 {{- end }}
 
 {{- define "cimdocs.common.volumeMounts" }}
@@ -659,7 +680,7 @@ timeouts:
   {{- $postgresHost := .Values.cim.postgres.host | default .Values.global.postgres.host }}
   {{- $postgresPort := .Values.cim.postgres.port | default .Values.global.postgres.port | default 5432 }}
   - name: wait-for-postgres
-    image: {{ printf "%s/%s:%s%s" (required "A valid image registry entry is required." (.Values.cim.cimtools.registry | default .Values.imageRegistry | default .Values.global.imageRegistry )) (required "A valid image name (.Values.cim.cimtools.image) entry is required." .Values.cim.cimtools.image ) (.Values.cim.cimtools.version | default .Values.imageVersion | default .Values.global.imageVersion) (.Values.imageTagSuffix| default .Values.global.imageTagSuffix) | quote }}
+    image: {{ include "cnc.image.digest" (list (printf "%s/%s:%s%s" (required "A valid image registry entry is required." (.Values.cim.cimtools.registry | default .Values.imageRegistry | default .Values.global.imageRegistry )) (required "A valid image name (.Values.cim.cimtools.image) entry is required." .Values.cim.cimtools.image ) (.Values.cim.cimtools.version | default .Values.imageVersion | default .Values.global.imageVersion) (.Values.imageTagSuffix| default .Values.global.imageTagSuffix) | quote) .Values.global) }}
     # Pod Security "restricted" (F01)
     securityContext:
       runAsNonRoot: true

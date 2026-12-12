@@ -423,7 +423,7 @@ spec:
           - name: SCANFARM_VERSION
             value: {{ .Chart.AppVersion | quote }}
           - name: SCANFARM_RUNNERIMAGE
-            value: {{ printf "%s/%s:%s%s" (required "A valid image registry entry is required." ((index .Values "scan-service").jobRunner.registry | default .Values.imageRegistry | default .Values.global.imageRegistry )) (required "A valid image name entry is required." (index .Values "scan-service").jobRunner.image) ((index .Values "scan-service").jobRunner.version | default .Values.imageVersion | default .Values.global.imageVersion) ( .Values.imageTagSuffix | default .Values.global.imageTagSuffix ) | quote }}
+            value: {{ include "cnc.image.digest" (list (printf "%s/%s:%s%s" (required "A valid image registry entry is required." ((index .Values "scan-service").jobRunner.registry | default .Values.imageRegistry | default .Values.global.imageRegistry )) (required "A valid image name entry is required." (index .Values "scan-service").jobRunner.image) ((index .Values "scan-service").jobRunner.version | default .Values.imageVersion | default .Values.global.imageVersion) ( .Values.imageTagSuffix | default .Values.global.imageTagSuffix ) | quote) .Values.global) }}
           - name: CONTAINERREGISTRY
             value: {{ .Values.imageRegistry | default .Values.global.imageRegistry }}
           - name: IMAGEVERSION

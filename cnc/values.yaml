@@ -12,6 +12,16 @@ global:
   # must be the name of a secret in the same namespace.
   imagePullSecret: ""
 
+  # Image digests, by image name without registry and tag (F17, CNC-4686): each image this chart names (Connect,
+  # cim-tools, cim-downloads, the scan services and their migrations, job-runner, triage, pgpool, nginx) is then
+  # pulled as <registry>/<name>:<tag>@<digest>, so a re-pushed tag can't change what runs. For example:
+  #   imageDigests:
+  #     cim-web: sha256:<64 hex>
+  #     library/nginx: sha256:<64 hex>
+  # The bundled Bitnami charts take their own image.digest, and Vault server.image.tag accepts <tag>@<digest>.
+  # Empty: tags only, as in the vendor's chart.
+  imageDigests: {}
+
   # The registry to pull Black Duck Software CNC and scan-services images from.  While these images could in principal be pulled from
   # blackduck-repo, in practice using a private local repo will provide much faster image pulls.
   # set this value if you want to pull both CNC and scan-services images from the same image registry.

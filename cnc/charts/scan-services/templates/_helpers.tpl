@@ -88,11 +88,11 @@ For other modes (CNC, SRM, etc.): scan-service-migration
 {{- end -}}
 
 {{- define "scan-services.image.name" -}}
-    {{ printf "%s/%s:%s%s" (required "A valid image registry entry is required." ((index .Values .serviceName).registry | default .Values.imageRegistry | default .Values.global.imageRegistry)) (required "A valid image name entry is required." ((index .Values .serviceName).image | default (include "scan-services.default.image.name" .))) ((index .Values .serviceName).version | default .Values.imageVersion | default .Values.global.imageVersion) (.Values.imageTagSuffix | default .Values.global.imageTagSuffix) | quote }}
+    {{ include "cnc.image.digest" (list (printf "%s/%s:%s%s" (required "A valid image registry entry is required." ((index .Values .serviceName).registry | default .Values.imageRegistry | default .Values.global.imageRegistry)) (required "A valid image name entry is required." ((index .Values .serviceName).image | default (include "scan-services.default.image.name" .))) ((index .Values .serviceName).version | default .Values.imageVersion | default .Values.global.imageVersion) (.Values.imageTagSuffix | default .Values.global.imageTagSuffix) | quote) .Values.global) }}
 {{- end }}
 
 {{- define "scan-services.migrationimage.name" -}}
-    {{ printf "%s/%s:%s%s" (required "A valid image registry entry is required." ((index .Values .serviceName).migrateJob.registry |  default .Values.imageRegistry | default .Values.global.imageRegistry )) (required "A valid image name entry is required." ((index .Values .serviceName).migrateJob.image | default (include "scan-services.default.migration.image.name" .))) ((index .Values .serviceName).migrateJob.version | default .Values.imageVersion | default .Values.global.imageVersion) (.Values.imageTagSuffix | default .Values.global.imageTagSuffix) | quote }}
+    {{ include "cnc.image.digest" (list (printf "%s/%s:%s%s" (required "A valid image registry entry is required." ((index .Values .serviceName).migrateJob.registry |  default .Values.imageRegistry | default .Values.global.imageRegistry )) (required "A valid image name entry is required." ((index .Values .serviceName).migrateJob.image | default (include "scan-services.default.migration.image.name" .))) ((index .Values .serviceName).migrateJob.version | default .Values.imageVersion | default .Values.global.imageVersion) (.Values.imageTagSuffix | default .Values.global.imageTagSuffix) | quote) .Values.global) }}
 {{- end }}
 
 
