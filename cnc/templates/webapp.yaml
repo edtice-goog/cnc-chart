@@ -1,5 +1,5 @@
 {{- $_ :=  set . "serviceName" "cim" }}
-{{- $useTLS := or (index .Values "scan-services").enabled .Values.cim.cimweb.tlsSidecar.enabled }}
+{{- $useTLS := eq (include "cim.useTLS" .) "true" }}
 {{- /* COVERITY-890: the TLS sidecar as a native sidecar (an init container with restartPolicy Always), so it is up
      before Connect and stops after it. tlsSidecar.native false: an ordinary container, as the vendor had it. */}}
 {{- $nativeSidecar := ne (toString .Values.cim.cimweb.tlsSidecar.native) "false" }}
@@ -86,7 +86,7 @@ spec:
             - name: LOG_LEVEL
               value: {{ .Values.cim.cimweb.logLevel }}
             - name: COMMIT_SERVICE_URL
-              value: https://{{ include "cnc.fullname" . }}-cim:8443/ccd
+              value: {{ if $useTLS }}https{{ else }}http{{ end }}://{{ include "cnc.fullname" . }}-cim:{{ if $useTLS }}8443{{ else }}8080{{ end }}/ccd
           image: {{ include "cimweb.image.name" . }}
           imagePullPolicy: {{ .Values.imagePullPolicy | default .Values.global.imagePullPolicy }}
           livenessProbe:
@@ -224,10 +224,12 @@ metadata:
 spec:
   type: ClusterIP
   ports:
+    {{- if eq (include "cim.service.plainPort" .) "true" }}
     - port: 8080
       targetPort: 8080
       protocol: TCP
       name: p8080
+    {{- end }}
     - port: 8443
       targetPort: 8443
       protocol: TCP

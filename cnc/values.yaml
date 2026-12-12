@@ -586,6 +586,11 @@ cim:
       # container, as in the vendor's chart.
       native: true
 
+      # true only where a STRICT service mesh (Istio ambient or sidecar mode with PeerAuthentication STRICT) already
+      # encrypts and authenticates all pod traffic (COVERITY-891): the sidecar goes, and the scan services, the Ingress
+      # and commit traffic use Connect's plain 8080. Without such a mesh this sends tokens and sessions in cleartext.
+      mesh: false
+
       # The image name to use
       image: "nginx"
 

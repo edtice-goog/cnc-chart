@@ -409,7 +409,7 @@ cnc.coverity.com/impersonation-rotation: {{ . | toString | quote }}
 {{- end }}
 
 {{- define "cim.common.volumes" }}
-{{- if or (index .Values "scan-services").enabled .Values.cim.cimweb.tlsSidecar.enabled }}
+{{- if eq (include "cim.useTLS" .) "true" }}
 - name: nginx-config-volume
   configMap:
     name: {{ include "cnc.fullname" . }}-cim-nginx-config
@@ -761,4 +761,17 @@ timeouts:
       memory: 128Mi
   volumeMounts:
     {{- include "tlsSidecar.common.volumeMounts" . | indent 4 }}
+{{- end }}
+
+{{/* "true" when Connect and commit-server run the TLS sidecar: with the scan services or tlsSidecar.enabled, as the
+     vendor had it, unless tlsSidecar.mesh says a STRICT service mesh encrypts pod traffic instead (COVERITY-891). */}}
+{{- define "cim.useTLS" -}}
+{{- if and (or (index .Values "scan-services").enabled .Values.cim.cimweb.tlsSidecar.enabled) (not .Values.cim.cimweb.tlsSidecar.mesh) }}true{{ end }}
+{{- end }}
+
+{{/* "true" when Connect's and commit-server's Services expose plain 8080 (COVERITY-881): without the sidecar, or while
+     the Gateway's HTTPRoutes or an OpenShift Route still go there. Otherwise only the sidecar's 8443. */}}
+{{- define "cim.service.plainPort" -}}
+{{- $route := and (.Values.cim.route | default dict).enabled (eq (toString (.Values.cim.route.targetPort | default 8080)) "8080") }}
+{{- if or (ne (include "cim.useTLS" .) "true") .Values.cim.gateway.enabled $route }}true{{ end }}
 {{- end }}

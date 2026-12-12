@@ -1,7 +1,7 @@
 {{- if or .Values.cim.ingress.enabled .Values.global.ingress.enabled -}}
 {{- $serviceName := "cim" }}
 {{- $fullName := include "cnc.fullname" . -}}
-{{- $useTLS := or (index .Values "scan-services").enabled .Values.cim.cimweb.tlsSidecar.enabled }}
+{{- $useTLS := eq (include "cim.useTLS" .) "true" }}
 
 {{ $path := .Values.cim.ingress.path | default .Values.global.ingress.path }}
 

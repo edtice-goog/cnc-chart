@@ -1,4 +1,4 @@
-{{- $useTLS := or (index .Values "scan-services").enabled .Values.cim.cimweb.tlsSidecar.enabled }}
+{{- $useTLS := eq (include "cim.useTLS" .) "true" }}
 {{- /* COVERITY-890: the TLS sidecar as a native sidecar (an init container with restartPolicy Always), so it is up
      before Connect and stops after it. tlsSidecar.native false: an ordinary container, as the vendor had it. */}}
 {{- $nativeSidecar := ne (toString .Values.cim.cimweb.tlsSidecar.native) "false" }}
@@ -190,10 +190,12 @@ metadata:
 spec:
   type: ClusterIP
   ports:
+    {{- if eq (include "cim.service.plainPort" .) "true" }}
     - port: 8080
       targetPort: 8080
       protocol: TCP
       name: p8080
+    {{- end }}
     - port: 8443
       targetPort: 8443
       protocol: TCP

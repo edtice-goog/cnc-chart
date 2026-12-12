@@ -2,7 +2,7 @@
 {{- $fullName := include "cnc.fullname" . -}}
 {{- $pgpoolEnabled := and .Values.cim.pgpool.enabled (gt (int .Values.cim.pgpool.replicas) 0) }}
 {{- $csIsDeployed := and (gt (int .Values.cim.cimweb.replicas) 1) (gt (int (index .Values.cim .serviceName).replicas) 0) .Values.cim.cimweb.enabled }}
-{{- $useTLS := or (index .Values "scan-services").enabled .Values.cim.cimweb.tlsSidecar.enabled }}
+{{- $useTLS := eq (include "cim.useTLS" .) "true" }}
 
 {{/* Render when gateway is enabled and commit-server is deployed */}}
 {{- if .Values.cim.gateway.enabled -}}

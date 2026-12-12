@@ -7,7 +7,7 @@
 
 {{- include "cnc.postgres.secret" . | indent 0 }}
 ---
-{{- $useTLS := or (index .Values "scan-services").enabled .Values.cim.cimweb.tlsSidecar.enabled }}
+{{- $useTLS := eq (include "cim.useTLS" .) "true" }}
 {{- $ccdEnabled := or (and (gt (int .Values.cim.cimweb.replicas) 1) (gt (int (index .Values.cim .ccdServiceName).replicas) 0) .Values.cim.cimweb.enabled) (and .Values.cim.pgpool.enabled (gt (int .Values.cim.pgpool.replicas) 0)) }}
 apiVersion: v1
 kind: Secret
@@ -119,6 +119,6 @@ metadata:
     helm.sh/hook: pre-upgrade, pre-install
     helm.sh/hook-weight: "-20"
 data:
-  commit_url: https://{{ include "cnc.fullname" . }}-{{ if $ccdEnabled }}{{ .ccdServiceName }}{{ else }}{{ .serviceName }}{{ end }}:8443{{ if .Values.cim.cimweb.contextPath }}/{{ .Values.cim.cimweb.contextPath }}{{ end }}
-  cim_url: https://{{ include "cnc.fullname" . }}-{{ .serviceName }}:8443{{ if .Values.cim.cimweb.contextPath }}/{{ .Values.cim.cimweb.contextPath }}{{ end }}
+  commit_url: {{ if $useTLS }}https{{ else }}http{{ end }}://{{ include "cnc.fullname" . }}-{{ if $ccdEnabled }}{{ .ccdServiceName }}{{ else }}{{ .serviceName }}{{ end }}:{{ if $useTLS }}8443{{ else }}8080{{ end }}{{ if .Values.cim.cimweb.contextPath }}/{{ .Values.cim.cimweb.contextPath }}{{ end }}
+  cim_url: {{ if $useTLS }}https{{ else }}http{{ end }}://{{ include "cnc.fullname" . }}-{{ .serviceName }}:{{ if $useTLS }}8443{{ else }}8080{{ end }}{{ if .Values.cim.cimweb.contextPath }}/{{ .Values.cim.cimweb.contextPath }}{{ end }}
 {{- end }}
