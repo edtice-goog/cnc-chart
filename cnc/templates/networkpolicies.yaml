@@ -142,5 +142,25 @@ spec:
     {{- include "cnc.networkPolicy.rule" (dict "from" $metrics "ports" (list 9090) "mesh" $mesh) | indent 4 }}
     {{- end }}
     {{- include "cnc.networkPolicy.probes" (dict "mesh" $mesh) | indent 4 }}
+{{- if dig "triage-vault" "enabled" false (index .Values "triage-suggestion-service") }}
+{{- /* F05 (COVERITY-877): the bundled Vault holds the LLM keys and runs in dev mode; only the triage pods use it */}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $f }}-triage-vault
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "chart.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $rel }}
+      app.kubernetes.io/name: vault
+  policyTypes: [Ingress]
+  ingress:
+    {{- include "cnc.networkPolicy.rule" (dict "from" (list (dict "podSelector" (dict "matchLabels" (dict "app.kubernetes.io/instance" $rel "app.kubernetes.io/name" "triage-suggestion-service")))) "ports" (list 8200) "mesh" $mesh) | indent 4 }}
+    {{- include "cnc.networkPolicy.probes" (dict "mesh" $mesh) | indent 4 }}
+{{- end }}
 {{- end }}
 {{- end }}

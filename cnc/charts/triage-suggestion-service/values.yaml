@@ -346,13 +346,21 @@ triage-vault:
       enabled: false
     dataStorage:
       enabled: false
+    # F05 (COVERITY-877): the root token was the literal triage-dev-root-token, the same on every install. Empty: a
+    # random one, kept in the Secret below across upgrades (an install that had the literal keeps it until that Secret
+    # is deleted). Set it to triage-dev-root-token for the vendor's.
     dev:
-      devRootToken: triage-dev-root-token
+      devRootToken: ""
+      # The Secret the Vault pod reads its root token from; the triage chart makes it. Must match
+      # <triage fullname>-triage-vault-llm-keys.
+      devRootTokenSecret: '{{ .Release.Name }}-triage-suggestion-service-triage-vault-llm-keys'
       enabled: true
     ha:
       enabled: false
     image:
-      repository: us-docker.pkg.dev/coverity-cloud-sandbox-dev/cnc-dev/hashicorp/vault
+      # F05: HashiCorp's own image rather than the vendor's sandbox registry
+      # (us-docker.pkg.dev/coverity-cloud-sandbox-dev/cnc-dev/hashicorp/vault)
+      repository: docker.io/hashicorp/vault
       tag: 1.21.2
     resources:
       limits:

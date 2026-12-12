@@ -237,7 +237,14 @@ Set's additional environment variables based on the mode.
 {{- define "vault.envs" -}}
   {{ if eq .mode "dev" }}
             - name: VAULT_DEV_ROOT_TOKEN_ID
+  {{- if .Values.server.dev.devRootTokenSecret }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ tpl .Values.server.dev.devRootTokenSecret . }}
+                  key: vault-token
+  {{- else }}
               value: {{ .Values.server.dev.devRootToken }}
+  {{- end }}
             - name: VAULT_DEV_LISTEN_ADDRESS
               value: "[::]:8200"
   {{ end }}
