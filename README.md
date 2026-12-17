@@ -122,6 +122,13 @@ Or from a checkout of the level's branch: `helm package cnc`, then install the t
 chart work unchanged; the new ones have working defaults. An upgrade from the vendor's chart of the same version takes
 over the existing certificates: Connect restarts once (about two minutes), the scan services roll without a gap.
 
+## Known behaviour
+
+- **Tool sync runs at start and then hourly** (`scan-services.scan-service.tools.sync.enabled`). On a fresh install
+  the first run can fail while the storage service is still starting, and a download can fail too. The next hourly
+  run compares against what storage holds and fills the gap, so a fresh install can be without its thin client for
+  up to an hour.
+
 ## Problems
 
 Report a problem with these charts as an issue on this GitHub repository.
